@@ -1,0 +1,61 @@
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..8e4e01dd6f9d4d5ada5f229af5ccacccde03fabc 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
+ import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
+ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+ import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
++import { SpacesBar } from "../yerba/spaces-bar/SpacesBar";
++import { useSpacesBar } from "../yerba/spaces-bar/useSpacesBar";
+ import {
+   composerDraftHasUserContent,
+   DraftId,
+@@ -1284,6 +1286,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   });
+   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+   const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
++  const spacesBar = useSpacesBar({
++    scopeGroups,
++    projectScopeKeys,
++    threads: listedThreads,
++    delegatedUnderParent,
++  });
+   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
+     const keys = filterSidebarProjectScopeKeysByEnvironment({
+       groups: projectGroups,
+@@ -1494,7 +1502,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+     serverConfigs,
+     connectedEnvironmentIds,
+     optimisticDrop,
+-    threads: listedThreads,
++    threads: spacesBar.threads,
+     delegatedUnderParent,
+     routeRowThreadKey,
+     departingThreadKey,
+@@ -1645,7 +1653,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   );
+   // Draft rows sit above the threads, so jumps and traversal reach them first.
+   // Search hides them, so they drop out while it is open.
+-  const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
++  const listedDraftIds = showThreadList && !spacesBar.pendingOnly ? draftIds : EMPTY_DRAFT_IDS;
+   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
+   const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
+@@ -3794,6 +3802,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+               activeSearchResultIndex={activeSearchResultIndex}
+               onClearSearch={clearThreadSearch}
+             />
++            <SpacesBar
++              state={spacesBar}
++              scopeGroups={scopeGroups}
++              projectScopeKeys={projectScopeKeys}
++              onSetProjectScopeKeys={setProjectScopeKeys}
++              onToggleProjectScopeKey={toggleProjectScopeKey}
++              onOpenProjectSettings={openProjectSettings}
++              onOpenAddProject={openAddProjectCommandPalette}
++              onFocus={() => setSearchFocused(false)}
++            />
+           </SidebarGroup>
+         }
+       >

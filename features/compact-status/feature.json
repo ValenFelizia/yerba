@@ -1,0 +1,10 @@
+{
+  "description": "Muestra el estado del hilo como icono junto al título.",
+  "authors": [
+    "ValenFelizia"
+  ],
+  "base": "0.1.17",
+  "edits": [
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx"
+  ]
+}

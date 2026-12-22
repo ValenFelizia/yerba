@@ -1,0 +1,10 @@
+{
+  "description": "Abre el repositorio del proyecto en GitHub, GitLab u otro host desde los detalles del hilo.",
+  "authors": [
+    "iledesma08"
+  ],
+  "base": "0.1.17",
+  "edits": [
+    "apps/web/src/components/chat/ThreadDetailsPanel.tsx"
+  ]
+}

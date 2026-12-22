@@ -1,0 +1,29 @@
+diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
+index d26e4a1bc00ecff5f45b2addfd7f471024f630d1..f875e10bfa99f55ac35250ebe2fe87575c4c549d 100644
+--- a/apps/web/src/components/chat/ThreadDetailsPanel.tsx
++++ b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
+@@ -58,6 +58,7 @@ import {
+   THREAD_DETAILS_PANEL_LABEL_CLASS,
+ } from "./threadDetailsPanelStyles";
+ import { Menu, MenuPopup } from "../ui/menu";
++import { OpenInRepositoryRow } from "../../yerba/open-in-repo/OpenInRepositoryRow";
+ 
+ interface ThreadDetailsPanelProps extends Pick<
+   ComponentProps<typeof ThreadDetailsCard>,
+@@ -245,6 +246,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+             />
+           ) : null,
+           openIn: show.openIn ? (
++            <>
+             <OpenInPicker
+               openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                 props.keybindings,
+@@ -256,6 +258,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+               enableShortcut={props.openInShortcutEnabled}
+               displayMode="panel"
+             />
++            <OpenInRepositoryRow identity={project?.repositoryIdentity} />
++            </>
+           ) : null,
+           scripts:
+             show.scripts && props.activeProjectScripts ? (

@@ -1,0 +1,18 @@
+{
+  "features": [
+    "spaces-bar",
+    "open-in-repo",
+    "compact-status"
+  ],
+  "spaces": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "projects": [
+        "web",
+        "api"
+      ],
+      "logo": "local/studio.svg"
+    }
+  ]
+}

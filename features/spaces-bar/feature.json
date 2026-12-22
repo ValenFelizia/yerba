@@ -1,0 +1,11 @@
+{
+  "description": "Espacios y sus proyectos en una sola fila, con estados y filtro de pendientes.",
+  "authors": [
+    "ValenFelizia",
+    "iledesma08"
+  ],
+  "base": "0.1.17",
+  "edits": [
+    "apps/web/src/components/Sidebar.tsx"
+  ]
+}
