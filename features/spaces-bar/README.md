@@ -31,11 +31,11 @@ The marks above are the default style. To see every status at once, set `"barSty
 | On the tile | Meaning |
 | --- | --- |
 | Red glow | A thread failed |
-| Amber glow | A thread needs your input or approval |
+| Amber glow | A thread needs your input or approval, or came back from snooze and is idle |
 | ✓ | Done, and you haven't opened it yet |
-| ○ | Working, or back from snooze |
+| ○ | Working |
 | Moon | Snoozed |
-| Amber dot | Paused by a usage limit |
+| Pause sign | Paused by a usage limit |
 | Grey dot | Waiting |
 
 Icons are slightly larger in this style, and selected tiles keep their symbols. Right-clicking a project also shows its status counts:

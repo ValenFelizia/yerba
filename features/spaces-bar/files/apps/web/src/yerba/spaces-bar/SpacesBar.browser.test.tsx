@@ -371,6 +371,11 @@ describe("SpacesBar", () => {
             latestRun: { status: "completed", completedAt: "2026-01-02T00:00:00.000Z" },
             lastVisitedAt: "2026-01-01T00:00:00.000Z",
           } as Partial<EnvironmentThreadShell>),
+          thread("api", "woke", {
+            snoozedAt: "2026-01-01T00:00:00.000Z",
+            snoozedUntil: "2026-01-02T00:00:00.000Z",
+          }),
+          thread("api", "limited", { runtime: runtime("failed", "usage_limit") }),
           thread("notes", "failed", { runtime: runtime("failed") }),
           thread("notes", "input", input),
           thread("notes", "snoozed", {
@@ -380,11 +385,12 @@ describe("SpacesBar", () => {
         ]}
       />,
     );
-    expect(shown(/^All projects/)).toEqual(["failed", "snoozed", "working", "done"]);
-    expect(shown(/^Studio/)).toEqual(["pending", "working", "done"]);
+    expect(shown(/^All projects/)).toEqual(["failed", "snoozed", "limited", "working", "done"]);
+    expect(shown(/^Studio/)).toEqual(["pending", "limited", "working", "done"]);
     await userEvent.click(button(/^Studio/));
     expect(shown(/^Studio/)).toEqual([undefined]);
-    expect(shown(/^api/)).toEqual([undefined]);
+    // Back from snooze with nothing running, it is the user's turn.
+    expect(shown(/^api/)).toEqual(["pending", "limited"]);
     await userEvent.click(button(/^web/));
     expect(shown(/^web/)).toEqual(["pending", "working", "done"]);
 
@@ -392,7 +398,7 @@ describe("SpacesBar", () => {
     await rightClick(/^web/);
     await userEvent.click(menuItem("Hide from the bar"));
     await userEvent.click(button(/^All projects/));
-    expect(shown(/^Studio/)).toEqual([undefined]);
+    expect(shown(/^Studio/)).toEqual(["pending", "limited"]);
 
     await userEvent.click(button(/^Bar options/));
     await userEvent.click(page.getByRole("menuitemradio", { name: "Projects" }));

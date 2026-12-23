@@ -14,8 +14,9 @@ const SYMBOLS: Partial<Record<StatusKind, Symbol>> = {
   request: "pending",
   failed: "failed",
   limited: "limited",
+  // Back from snooze with nothing running, so it is the user's turn.
+  woke: "pending",
   working: "working",
-  woke: "working",
   waiting: "waiting",
   done: "done",
   snoozed: "snoozed",
@@ -40,6 +41,14 @@ function SymbolGlyph({ symbol }: { symbol: Symbol }) {
       {symbol === "failed" ? (
         <path
           d="M2 2 8 8M8 2 2 8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+        />
+      ) : symbol === "limited" ? (
+        <path
+          d="M3.25 2v6M6.75 2v6"
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
