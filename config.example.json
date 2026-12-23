@@ -5,6 +5,7 @@
     "compact-status"
   ],
   "barStyle": "marks",
+  "barDrag": "scroll",
   "spaces": [
     {
       "id": "studio",

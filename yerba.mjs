@@ -134,6 +134,8 @@ function writeLocalConfig(config) {
   const spaces = config.spaces ?? [];
   const barStyle = config.barStyle ?? "marks";
   if (!["marks", "glow"].includes(barStyle)) throw new Stop(`barStyle must be "marks" or "glow", not "${barStyle}".`);
+  const barDrag = config.barDrag ?? "scroll";
+  if (!["scroll", "reorder"].includes(barDrag)) throw new Stop(`barDrag must be "scroll" or "reorder", not "${barDrag}".`);
   const logos = {};
   for (const space of spaces) {
     if (!space.logo) continue;
@@ -148,6 +150,7 @@ function writeLocalConfig(config) {
     LOCAL_SPACES: spaces.map(({ id, name, projects }) => ({ id, name, projectNames: projects })),
     LOCAL_SPACE_LOGOS: logos,
     LOCAL_BAR_STYLE: barStyle,
+    LOCAL_BAR_DRAG: barDrag,
   };
   fs.writeFileSync(
     file,

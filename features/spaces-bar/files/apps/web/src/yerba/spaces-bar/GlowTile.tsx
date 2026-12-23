@@ -4,6 +4,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import type { StatusCount, StatusKind } from "./statusEntries";
 import { revealTile, StatusGlyph, type StatusTileProps } from "./StatusTile";
+import { TILE_DRAG_CLASS } from "./useTileDrag";
 
 type Symbol = "failed" | "pending" | "done" | "working" | "limited" | "waiting" | "snoozed";
 
@@ -107,6 +108,7 @@ export function GlowTile(props: StatusTileProps) {
       side="bottom"
       render={
         <button
+          {...props.drag}
           ref={selected ? revealTile : undefined}
           type="button"
           aria-pressed={selected}
@@ -117,6 +119,7 @@ export function GlowTile(props: StatusTileProps) {
           onClick={props.onClick}
           onContextMenu={props.onContextMenu}
           className={cn(
+            props.drag && TILE_DRAG_CLASS,
             "group/tile relative flex h-9 min-w-9 max-w-40 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             selected && "border-border bg-sidebar-row-hover text-sidebar-foreground",
             props.showName && "ps-1 pe-2",
