@@ -9,3 +9,7 @@ export interface LocalSpace {
 export const LOCAL_SPACES: readonly LocalSpace[] = [];
 /** Space id to image URL. */
 export const LOCAL_SPACE_LOGOS: Readonly<Record<string, string>> = {};
+
+/** How spaces-bar shows statuses: one mark per tile, or a glow and every symbol at once. */
+export type LocalBarStyle = "marks" | "glow";
+export const LOCAL_BAR_STYLE: LocalBarStyle = "marks";

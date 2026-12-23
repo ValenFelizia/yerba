@@ -132,6 +132,8 @@ function loadFeatures(config) {
 function writeLocalConfig(config) {
   const types = { ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
   const spaces = config.spaces ?? [];
+  const barStyle = config.barStyle ?? "marks";
+  if (!["marks", "glow"].includes(barStyle)) throw new Stop(`barStyle must be "marks" or "glow", not "${barStyle}".`);
   const logos = {};
   for (const space of spaces) {
     if (!space.logo) continue;
@@ -145,6 +147,7 @@ function writeLocalConfig(config) {
   const values = {
     LOCAL_SPACES: spaces.map(({ id, name, projects }) => ({ id, name, projectNames: projects })),
     LOCAL_SPACE_LOGOS: logos,
+    LOCAL_BAR_STYLE: barStyle,
   };
   fs.writeFileSync(
     file,

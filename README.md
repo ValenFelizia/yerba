@@ -45,6 +45,7 @@ Configuration is optional. Copy `config.example.json` to `config.local.json`, ed
 ```json
 {
   "features": ["spaces-bar", "open-in-repo", "compact-status"],
+  "barStyle": "marks",
   "spaces": [
     {
       "id": "studio",
@@ -57,6 +58,7 @@ Configuration is optional. Copy `config.example.json` to `config.local.json`, ed
 ```
 
 - **`features`**: which features to include. Leave it out to include all of them.
+- **`barStyle`**: how `spaces-bar` shows statuses, `"marks"` (default) or `"glow"`. See [both styles](features/spaces-bar/README.md#styles).
 - **`spaces`**: the spaces that `spaces-bar` starts with. See [its README](features/spaces-bar/README.md#define-spaces-in-the-config) for each field.
 
 Git ignores `config.local.json` and the `local/` folder, so your project names and logos stay on your machine.

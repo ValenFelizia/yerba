@@ -10,7 +10,7 @@ import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { useUiStateStore } from "~/uiStateStore";
 
 type ThreadStatus = NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
-type StatusKind = ThreadStatus["icon"] | "limited";
+export type StatusKind = ThreadStatus["icon"] | "limited" | "snoozed";
 
 // Lower is more urgent. Connection states are left out: they describe the machine, not the work.
 const STATUS_RANK: Partial<Record<ThreadStatus["icon"], number>> = {
@@ -41,6 +41,7 @@ const MARKS: Partial<Record<StatusKind, StatusMark>> = {
 };
 
 export interface ThreadStatusEntry {
+  readonly kind: StatusKind;
   readonly threadKey: string;
   readonly projectRefKey: string;
   readonly mark: StatusMark | null;
@@ -49,6 +50,7 @@ export interface ThreadStatusEntry {
 }
 
 export interface StatusCount {
+  readonly kind: StatusKind;
   readonly mark: StatusMark | null;
   readonly status: ThreadStatusEntry["status"];
   readonly rank: number;
@@ -82,6 +84,7 @@ function resolveStatusEntries(input: {
         projectRefKey,
         status: { label: input.snoozedLabel },
         rank: 8,
+        kind: "snoozed",
         mark: null,
       });
       continue;
@@ -94,12 +97,14 @@ function resolveStatusEntries(input: {
     );
     const rank = topStatus ? STATUS_RANK[topStatus.icon] : undefined;
     if (!topStatus || rank === undefined) continue;
+    const kind = resolvedStatus === "limited" ? "limited" : topStatus.icon;
     entries.push({
       threadKey,
       projectRefKey,
+      kind,
       status: topStatus,
       rank,
-      mark: MARKS[resolvedStatus === "limited" ? "limited" : topStatus.icon] ?? null,
+      mark: MARKS[kind] ?? null,
     });
   }
   return entries;
@@ -140,9 +145,9 @@ export function entriesOf(
 /** Each status among the entries with how many threads have it, most urgent first. */
 export function countStatuses(entries: readonly ThreadStatusEntry[]): StatusCount[] {
   const byLabel = new Map<string, StatusCount>();
-  for (const { status, rank, mark } of entries) {
+  for (const { kind, status, rank, mark } of entries) {
     const count = (byLabel.get(status.label)?.count ?? 0) + 1;
-    byLabel.set(status.label, { status, rank, count, mark });
+    byLabel.set(status.label, { kind, status, rank, count, mark });
   }
   return [...byLabel.values()].sort((a, b) => a.rank - b.rank);
 }

@@ -15,6 +15,7 @@ import { useSpacesBar } from "./useSpacesBar";
 vi.mock("../localConfig", () => ({
   LOCAL_SPACES: [{ id: "builtin:studio", name: "Studio", projectNames: ["web", "api"] }],
   LOCAL_SPACE_LOGOS: { "builtin:studio": "data:image/svg+xml,<svg/>" },
+  LOCAL_BAR_STYLE: "marks",
 }));
 
 const environmentId = EnvironmentId.make("local");
@@ -64,7 +65,16 @@ const runtime = (status: string, lastErrorClass?: string) =>
 const input = { hasPendingUserInput: true };
 const NO_DELEGATES: ReadonlySet<string> = new Set();
 
+const openSettings = vi.fn();
+const projectActions = {
+  newThread: vi.fn(),
+  copyPath: vi.fn(),
+  canPin: () => true,
+  setPinned: vi.fn(),
+};
+
 function Harness(props: {
+  barStyle?: "marks" | "glow";
   groups: readonly SidebarProjectSnapshot[];
   threads?: readonly EnvironmentThreadShell[];
 }) {
@@ -88,7 +98,9 @@ function Harness(props: {
               keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
             )
           }
-          onOpenProjectSettings={vi.fn()}
+          onOpenProjectSettings={openSettings}
+          projectActions={projectActions}
+          {...(props.barStyle ? { barStyle: props.barStyle } : {})}
           onOpenAddProject={vi.fn()}
           onFocus={vi.fn()}
         />
@@ -103,7 +115,10 @@ const button = (name: RegExp) => page.getByRole("button", { name });
 const expectText = (testId: "scope" | "listed", text: string) =>
   expect.poll(() => page.getByTestId(testId).element().textContent).toBe(text);
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+});
 
 describe("SpacesBar", () => {
   it("opens a space beside its projects and narrows to one of them", async () => {
@@ -181,7 +196,10 @@ describe("SpacesBar", () => {
       thread("notes", "input", input),
     ];
     await using screen = await render(<Harness groups={groups} threads={threads} />);
-    const mark = () => button(/^Studio/).element().querySelector("[data-mark]");
+    const mark = () =>
+      button(/^Studio/)
+        .element()
+        .querySelector("[data-mark]");
     const onlyPending = async () => {
       await userEvent.click(button(/^Manage spaces/));
       await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Only pending/ }));
@@ -239,5 +257,75 @@ describe("SpacesBar", () => {
     expect(logo(screen.container)).toMatch(/^data:image\/png/);
     await userEvent.click(button(/^Studio/));
     await expectText("scope", "web,api,notes");
+  });
+
+  it("shows every status at once in the glow style, except on an open space", async () => {
+    await using _screen = await render(
+      <Harness
+        barStyle="glow"
+        groups={["web", "api", "notes", "misc"].map((id) => group(id))}
+        threads={[
+          thread("web", "input", input),
+          thread("web", "working", { runtime: runtime("running") }),
+          thread("web", "done", {
+            latestRun: { status: "completed", completedAt: "2026-01-02T00:00:00.000Z" },
+            lastVisitedAt: "2026-01-01T00:00:00.000Z",
+          } as Partial<EnvironmentThreadShell>),
+          thread("notes", "failed", { runtime: runtime("failed") }),
+          thread("notes", "input", input),
+          thread("notes", "snoozed", {
+            snoozedAt: "2026-01-01T00:00:00.000Z",
+            snoozedUntil: "2099-01-01T00:00:00.000Z",
+          }),
+        ]}
+      />,
+    );
+    const shown = (name: RegExp) => {
+      const tile = button(name).element();
+      return [
+        tile.querySelector("[data-glow]")?.getAttribute("data-glow"),
+        ...[...tile.querySelectorAll("[data-symbol]")].map((item) =>
+          item.getAttribute("data-symbol"),
+        ),
+      ];
+    };
+    expect(shown(/^All projects/)).toEqual(["failed", "snoozed", "working", "done"]);
+    expect(shown(/^Studio/)).toEqual(["pending", "working", "done"]);
+    expect(shown(/^notes/)).toEqual(["failed", "snoozed"]);
+    expect(shown(/^misc/)).toEqual([undefined]);
+    await userEvent.click(button(/^Studio/));
+    expect(shown(/^Studio/)).toEqual([undefined]);
+    await userEvent.click(button(/^web/));
+    expect(shown(/^web/)).toEqual(["pending", "working", "done"]);
+  });
+
+  it("opens a menu with the counts on right click in the glow style only", async () => {
+    const groups = [group("notes"), group("misc")];
+    const threads = [thread("notes", "one", input), thread("notes", "two", input)];
+    const item = (name: string) => page.getByRole("menuitem", { name });
+    {
+      await using _screen = await render(
+        <Harness barStyle="glow" groups={groups} threads={threads} />,
+      );
+      await userEvent.click(button(/^notes/), { button: "right" });
+      await expect
+        .poll(() => page.getByRole("menu").element().textContent)
+        .toMatch(/^notesInput2New thread/);
+      await userEvent.click(item("New thread"));
+      expect(projectActions.newThread).toHaveBeenCalledExactlyOnceWith(groups[0]);
+      await userEvent.click(button(/^misc/), { button: "right" });
+      await userEvent.click(item("Copy path"));
+      expect(projectActions.copyPath).toHaveBeenCalledExactlyOnceWith(groups[1]);
+      await userEvent.click(button(/^misc/), { button: "right" });
+      await userEvent.click(item("Pin project"));
+      expect(projectActions.setPinned).toHaveBeenCalledExactlyOnceWith(groups[1], true);
+      await userEvent.click(button(/^misc/), { button: "right" });
+      await userEvent.click(item("Project settings"));
+      expect(openSettings).toHaveBeenCalledExactlyOnceWith(groups[1]);
+    }
+    await using _screen = await render(<Harness groups={groups} threads={threads} />);
+    await userEvent.click(button(/^notes/), { button: "right" });
+    expect(openSettings).toHaveBeenLastCalledWith(groups[0]);
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   });
 });

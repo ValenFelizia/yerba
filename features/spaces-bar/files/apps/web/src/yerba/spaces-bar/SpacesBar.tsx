@@ -79,6 +79,9 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
+import { LOCAL_BAR_STYLE, type LocalBarStyle } from "../localConfig";
+import { GlowTile } from "./GlowTile";
+import { ProjectMenu, type ProjectMenuActions } from "./ProjectMenu";
 import { StatusGlyph, StatusTile } from "./StatusTile";
 import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
@@ -107,7 +110,9 @@ export interface SpacesBarProps {
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (project: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
+  readonly projectActions: ProjectMenuActions;
   readonly onFocus: () => void;
+  readonly barStyle?: LocalBarStyle;
 }
 
 function uniqueKeys(keys: readonly string[]): string[] {
@@ -159,11 +164,16 @@ function SpaceIcon({
 }: {
   space: ResolvedSidebarSpace;
   logoSrc: string | null;
-  size?: "strip" | "menu";
+  size?: "strip" | "large" | "menu";
 }) {
-  const iconSize = size === "strip" ? "size-6" : "size-4";
+  const iconSize = size === "large" ? "size-7" : size === "strip" ? "size-6" : "size-4";
   if (space.kind === "all") {
-    return <LayersIcon className={size === "strip" ? "size-4.5" : "size-4"} aria-hidden />;
+    return (
+      <LayersIcon
+        className={size === "large" ? "size-5" : size === "strip" ? "size-4.5" : "size-4"}
+        aria-hidden
+      />
+    );
   }
   if (logoSrc !== null) {
     return (
@@ -175,7 +185,8 @@ function SpaceIcon({
         data-space-logo={space.id}
         className={cn(
           "shrink-0 rounded-md object-contain",
-          size === "strip" ? "size-6" : "size-4 rounded-sm",
+          iconSize,
+          size === "menu" && "rounded-sm",
         )}
       />
     );
@@ -190,7 +201,7 @@ function SpaceIcon({
       />
     );
   }
-  return <FolderIcon className={size === "strip" ? "size-5" : "size-4"} aria-hidden />;
+  return <FolderIcon className={size === "menu" ? "size-4" : "size-5"} aria-hidden />;
 }
 
 /**
@@ -205,7 +216,9 @@ export function SpacesBar({
   onToggleProjectScopeKey,
   onOpenProjectSettings,
   onOpenAddProject,
+  projectActions,
   onFocus,
+  barStyle = LOCAL_BAR_STYLE,
 }: SpacesBarProps) {
   const gt = useGT();
   const { entries, pendingCount, pendingOnly, togglePendingOnly } = state;
@@ -225,6 +238,11 @@ export function SpacesBar({
     EMPTY_LOGO_RECORDS,
     SidebarSpaceLogoRecordsSchema,
   );
+  const [projectMenu, setProjectMenu] = useState<{
+    readonly projectKey: string;
+    readonly position: { readonly x: number; readonly y: number };
+  } | null>(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<SpaceDialogState | null>(null);
   const inputId = useId();
   const errorId = useId();
@@ -647,6 +665,10 @@ export function SpacesBar({
   const spacedKeys = new Set(spaces.flatMap((space) => space.keys));
   const looseGroups = scopeGroups.filter((group) => !spacedKeys.has(group.projectKey));
 
+  const glowing = barStyle === "glow";
+  const Tile = glowing ? GlowTile : StatusTile;
+  const menuGroup = scopeGroups.find((group) => group.projectKey === projectMenu?.projectKey);
+
   const renderSpaceTile = (space: ResolvedSidebarSpace) => {
     const isAll = space.kind === "all";
     const selected = isAll
@@ -654,22 +676,27 @@ export function SpacesBar({
       : openSpace?.id === space.id && sameSidebarScopeKeys(space.keys, currentScopeKeys);
     const spaceEntries = entriesOf(entries, isAll ? null : space.groups);
     // Its projects show their own marks beside it, so a total would only repeat them.
-    const repeats = isAll || (openSpace?.id === space.id && space.groups.length > 1);
+    const isOpen = openSpace?.id === space.id && space.groups.length > 1;
     return (
-      <StatusTile
+      <Tile
         key={space.id}
         name={isAll ? gt`All projects` : space.name}
         statuses={countStatuses(spaceEntries)}
         selected={selected}
-        mark={selected || repeats ? null : topMark(spaceEntries)}
+        mark={selected || isAll || isOpen ? null : topMark(spaceEntries)}
+        quiet={isOpen}
         hint={space.isAvailable ? null : "No projects available"}
         onClick={() => {
           if (selected) onSetProjectScopeKeys([]);
           else selectSpace(space);
         }}
       >
-        <SpaceIcon space={space} logoSrc={logoFor(space.id).src} />
-      </StatusTile>
+        <SpaceIcon
+          space={space}
+          logoSrc={logoFor(space.id).src}
+          size={glowing ? "large" : "strip"}
+        />
+      </Tile>
     );
   };
 
@@ -683,7 +710,7 @@ export function SpacesBar({
     const selected = !wholeSpace && currentScopeKeys.includes(key);
     const projectEntries = entriesOf(entries, [group]);
     return (
-      <StatusTile
+      <Tile
         key={key}
         name={tileName(group, scopeGroups)}
         statuses={countStatuses(projectEntries)}
@@ -703,16 +730,21 @@ export function SpacesBar({
         }}
         onContextMenu={(event) => {
           event.preventDefault();
-          onOpenProjectSettings(group);
+          if (!glowing) {
+            onOpenProjectSettings(group);
+            return;
+          }
+          setProjectMenu({ projectKey: key, position: { x: event.clientX, y: event.clientY } });
+          setProjectMenuOpen(true);
         }}
       >
         <ProjectFavicon
           project={group}
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="size-6"
+          className={glowing ? "size-7" : "size-6"}
           defer
         />
-      </StatusTile>
+      </Tile>
     );
   };
 
@@ -892,6 +924,18 @@ export function SpacesBar({
           </Menu>
         </div>
       </div>
+      {projectMenu && menuGroup ? (
+        <ProjectMenu
+          project={menuGroup}
+          name={tileName(menuGroup, scopeGroups)}
+          statuses={countStatuses(entriesOf(entries, [menuGroup]))}
+          position={projectMenu.position}
+          open={projectMenuOpen}
+          onOpenChange={setProjectMenuOpen}
+          actions={projectActions}
+          onOpenSettings={onOpenProjectSettings}
+        />
+      ) : null}
       {pendingOnly ? (
         <button
           type="button"
