@@ -48,8 +48,8 @@ export interface StatusTileProps {
   readonly statuses: readonly StatusCount[];
   readonly selected: boolean;
   readonly showName?: boolean;
-  /** Its projects show their own statuses beside it. Only the "glow" style reads this. */
-  readonly quiet?: boolean;
+  /** What the "glow" style shows on the tile. All of `statuses` when left out. */
+  readonly shown?: readonly StatusCount[];
   readonly onClick: (event: MouseEvent) => void;
   readonly onContextMenu?: (event: MouseEvent) => void;
   readonly children: ReactNode;

@@ -1,25 +1,36 @@
 /* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
-import {
-  EllipsisIcon,
-  FolderIcon,
-  ImageIcon,
-  ImageOffIcon,
-  LayersIcon,
-  ListChecksIcon,
-  PencilIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-  XIcon,
-} from "lucide-react";
+import { EllipsisIcon, FolderIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";
-import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import * as Schema from "effect/Schema";
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import type { ContextMenuItem } from "@t3tools/contracts";
 
+import { contextMenuSourceOf } from "~/contextMenuSource";
 import { getLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn, randomUUID } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import {
+  BAR_LAYOUT_STORAGE_KEY,
+  BarLayoutSchema,
+  EMPTY_BAR_LAYOUT,
+  isProjectHidden,
+  isSpaceHidden,
+  moveWithinSection,
+  resolveBar,
+  setHidden,
+  type BarItem,
+  type BarView,
+} from "./barLayout";
+import { SpacesList } from "./SpacesList";
 import {
   DEFAULT_SIDEBAR_SPACE_LOGOS,
   SIDEBAR_SPACE_LOGOS_STORAGE_KEY,
@@ -40,7 +51,6 @@ import {
   createSavedSidebarSpace,
   normalizeSidebarSpaceName,
   removeBuiltinSidebarSpaceOverride,
-  resolveOpenSidebarSpace,
   resolveSidebarSpaces,
   sameSidebarScopeKeys,
   setBuiltinSidebarSpaceOverride,
@@ -73,15 +83,13 @@ import {
   MenuItemDetail,
   MenuItemLabel,
   MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
 import { LOCAL_BAR_STYLE, type LocalBarStyle } from "../localConfig";
 import { GlowTile } from "./GlowTile";
-import { ProjectMenu, type ProjectMenuActions } from "./ProjectMenu";
 import { StatusGlyph, StatusTile } from "./StatusTile";
 import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
@@ -94,13 +102,27 @@ const EMPTY_BUILTIN_OVERRIDES: ReadonlyArray<BuiltinSidebarSpaceOverride> = [];
 const EMPTY_LOGO_RECORDS: ReadonlyArray<SidebarSpaceLogoRecord> = [];
 
 type SpaceDialogState =
-  | { readonly kind: "save"; readonly name: string; readonly projectKeys: readonly string[] }
+  | {
+      readonly kind: "save";
+      readonly name: string;
+      readonly projectKeys: readonly string[];
+      /** The projects leave the spaces they are in. */
+      readonly move: boolean;
+    }
   | { readonly kind: "rename"; readonly spaceId: string; readonly name: string }
   | {
       readonly kind: "membership";
       readonly spaceId: string;
       readonly selectedKeys: readonly string[];
     };
+
+/** What the project menu can do besides arranging the bar. */
+export interface ProjectActions {
+  readonly newThread: (project: SidebarProjectSnapshot) => void;
+  readonly copyPath: (project: SidebarProjectSnapshot) => void;
+  readonly canPin: (project: SidebarProjectSnapshot) => boolean;
+  readonly setPinned: (project: SidebarProjectSnapshot, pinned: boolean) => void;
+}
 
 export interface SpacesBarProps {
   readonly state: SpacesBarState;
@@ -110,9 +132,40 @@ export interface SpacesBarProps {
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (project: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
-  readonly projectActions: ProjectMenuActions;
+  readonly projectActions: ProjectActions;
   readonly onFocus: () => void;
   readonly barStyle?: LocalBarStyle;
+}
+
+/** Local storage that says so when a change could not be saved. */
+function usePersisted<T, E>(
+  key: string,
+  initial: T,
+  schema: Schema.Codec<T, E>,
+  errorTitle: string,
+): readonly [T, (update: (current: T) => T) => boolean] {
+  const [value, setValue] = useLocalStorage(key, initial, schema);
+  const persist = (update: (current: T) => T): boolean => {
+    let written: T | undefined;
+    setValue((current) => {
+      const next = update(current);
+      written = next;
+      return next;
+    });
+    try {
+      const stored = getLocalStorageItem(key, schema);
+      if (written !== undefined && JSON.stringify(stored) === JSON.stringify(written)) return true;
+    } catch {
+      // A browser policy can deny reads as well as writes.
+    }
+    toastManager.add({
+      type: "error",
+      title: errorTitle,
+      description: "Local storage is unavailable or full.",
+    });
+    return false;
+  };
+  return [value, persist];
 }
 
 function uniqueKeys(keys: readonly string[]): string[] {
@@ -141,9 +194,16 @@ function tileName(project: SidebarProjectSnapshot, projects: readonly SidebarPro
   return `${project.displayName} · ${unique ? own : project.workspaceRoot}`;
 }
 
-// Horizontal input scrolls natively; a vertical mouse wheel is translated.
-function scrollWithWheel(strip: HTMLDivElement) {
+const PAN_THRESHOLD_PX = 5;
+
+/** Lets a mouse drag the strip like a finger would, and turns a vertical wheel sideways. */
+function scrollWithMouse(strip: HTMLDivElement) {
+  let press: { readonly x: number; readonly scrollLeft: number } | null = null;
+  let panning = false;
+  const listeners = new AbortController();
+  const { signal } = listeners;
   const onWheel = (event: WheelEvent) => {
+    // Horizontal input scrolls natively.
     if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
     if (strip.scrollWidth <= strip.clientWidth) return;
     let delta = event.deltaY;
@@ -152,9 +212,59 @@ function scrollWithWheel(strip: HTMLDivElement) {
     strip.scrollLeft += delta;
     event.preventDefault();
   };
+  const onPointerDown = (event: PointerEvent) => {
+    panning = false;
+    press =
+      event.pointerType === "mouse" && event.button === 0
+        ? { x: event.clientX, scrollLeft: strip.scrollLeft }
+        : null;
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (press === null) return;
+    const distance = event.clientX - press.x;
+    if (!panning) {
+      if (Math.abs(distance) < PAN_THRESHOLD_PX) return;
+      if (strip.scrollWidth <= strip.clientWidth) return;
+      panning = true;
+      strip.setPointerCapture(event.pointerId);
+      strip.dataset["panning"] = "";
+    }
+    strip.scrollLeft = press.scrollLeft - distance;
+  };
+  const onPointerEnd = () => {
+    press = null;
+    delete strip.dataset["panning"];
+  };
+  const onClick = (event: MouseEvent) => {
+    // The click that ends a drag chooses nothing.
+    if (!panning) return;
+    panning = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   // React's onWheel is passive, so it cannot keep the wheel from scrolling anything else.
-  strip.addEventListener("wheel", onWheel, { passive: false });
-  return () => strip.removeEventListener("wheel", onWheel);
+  strip.addEventListener("wheel", onWheel, { passive: false, signal });
+  strip.addEventListener("pointerdown", onPointerDown, { signal });
+  strip.addEventListener("pointermove", onPointerMove, { signal });
+  strip.addEventListener("pointerup", onPointerEnd, { signal });
+  strip.addEventListener("pointercancel", onPointerEnd, { signal });
+  strip.addEventListener("click", onClick, { capture: true, signal });
+  // The browser's own image drag would take over the gesture.
+  strip.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
+  return () => listeners.abort();
+}
+
+function initialsOf(name: string): string {
+  const words = name.split(/[\s-]+/).filter((word) => word.length > 1);
+  const letters = words.length > 1 ? words.slice(0, 2).map((word) => [...word][0]) : [...name];
+  return letters.slice(0, 2).join("").toUpperCase();
+}
+
+function hueOf(id: string): number {
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) % 9973;
+  // The golden angle keeps similar ids far apart.
+  return (hash * 137.508) % 360;
 }
 
 function SpaceIcon({
@@ -166,14 +276,9 @@ function SpaceIcon({
   logoSrc: string | null;
   size?: "strip" | "large" | "menu";
 }) {
-  const iconSize = size === "large" ? "size-7" : size === "strip" ? "size-6" : "size-4";
+  const box = { strip: "size-6", large: "size-7", menu: "size-4 rounded-sm" }[size];
   if (space.kind === "all") {
-    return (
-      <LayersIcon
-        className={size === "large" ? "size-5" : size === "strip" ? "size-4.5" : "size-4"}
-        aria-hidden
-      />
-    );
+    return <LayersIcon className={size === "menu" ? "size-4" : "size-4.5"} aria-hidden />;
   }
   if (logoSrc !== null) {
     return (
@@ -183,30 +288,33 @@ function SpaceIcon({
         aria-hidden
         draggable={false}
         data-space-logo={space.id}
-        className={cn(
-          "shrink-0 rounded-md object-contain",
-          iconSize,
-          size === "menu" && "rounded-sm",
-        )}
+        className={cn("shrink-0 rounded-md object-contain", box)}
       />
     );
   }
-  const group = space.groups[0];
-  if (group !== undefined) {
+  if (space.groups.length > 0) {
+    // A project's icon would pass the space off as that project, which sits right beside it.
+    const color = `color-mix(in oklab, oklch(0.65 0.16 ${hueOf(space.id)}) 75%, var(--foreground))`;
     return (
-      <ProjectFavicon
-        project={group}
-        fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-        className={cn(iconSize, "shrink-0")}
-      />
+      <span
+        aria-hidden
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-md font-semibold tracking-tight",
+          box,
+          { strip: "text-2xs", large: "text-xs", menu: "text-4xs" }[size],
+        )}
+        style={{ color, backgroundColor: `color-mix(in oklab, ${color} 20%, transparent)` }}
+      >
+        {initialsOf(space.name)}
+      </span>
     );
   }
   return <FolderIcon className={size === "menu" ? "size-4" : "size-5"} aria-hidden />;
 }
 
 /**
- * Spaces on one level, their projects on the next, in a single row. The open space shows its projects
- * beside it. Projects outside every space follow, so without spaces this is a plain project bar.
+ * The things used every day, in a single row: spaces, where the open one shows its projects beside
+ * it, or plain projects. The full list has the rest.
  */
 export function SpacesBar({
   state,
@@ -221,28 +329,34 @@ export function SpacesBar({
   barStyle = LOCAL_BAR_STYLE,
 }: SpacesBarProps) {
   const gt = useGT();
+  const glowing = barStyle === "glow";
+  const Tile = glowing ? GlowTile : StatusTile;
   const { entries, pendingCount, pendingOnly, togglePendingOnly } = state;
   const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
-  const [savedSpaces, setSavedSpaces] = useLocalStorage(
+  const [savedSpaces, persistSpaces] = usePersisted(
     SIDEBAR_SPACES_STORAGE_KEY,
     EMPTY_SAVED_SPACES,
     SavedSidebarSpacesSchema,
+    "Could not save the space",
   );
-  const [builtinOverrides, setBuiltinOverrides] = useLocalStorage(
+  const [builtinOverrides, persistBuiltinOverrides] = usePersisted(
     SIDEBAR_SPACE_OVERRIDES_STORAGE_KEY,
     EMPTY_BUILTIN_OVERRIDES,
     BuiltinSidebarSpaceOverridesSchema,
+    "Could not save the space",
   );
-  const [logoRecords, setLogoRecords] = useLocalStorage(
+  const [logoRecords, persistLogoRecords] = usePersisted(
     SIDEBAR_SPACE_LOGOS_STORAGE_KEY,
     EMPTY_LOGO_RECORDS,
     SidebarSpaceLogoRecordsSchema,
+    "Could not save the logo",
   );
-  const [projectMenu, setProjectMenu] = useState<{
-    readonly projectKey: string;
-    readonly position: { readonly x: number; readonly y: number };
-  } | null>(null);
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [layout, persistLayout] = usePersisted(
+    BAR_LAYOUT_STORAGE_KEY,
+    EMPTY_BAR_LAYOUT,
+    BarLayoutSchema,
+    "Could not save the bar",
+  );
   const [dialog, setDialog] = useState<SpaceDialogState | null>(null);
   const inputId = useId();
   const errorId = useId();
@@ -269,6 +383,10 @@ export function SpacesBar({
       ? (resolved.builtins.find((space) => space.id === dialog.spaceId) ?? null)
       : null;
   const editingSpace = editingSavedSpace ?? editingBuiltinSpace;
+  const imageSpace = [...resolved.builtins, ...resolved.saved].find(
+    (space) => space.id === editingSpace?.id,
+  );
+  const imageLogo = imageSpace && logoFor(imageSpace.id);
   const dialogOpen = dialog !== null && (dialog.kind === "save" || editingSpace !== null);
   const dialogNameError =
     dialog?.kind === "save" || dialog?.kind === "rename"
@@ -288,111 +406,17 @@ export function SpacesBar({
       ? "Save space"
       : dialog?.kind === "rename"
         ? "Rename space"
-        : "Choose projects";
+        : "Edit space";
   const dialogDescription =
     dialog?.kind === "save"
       ? "Save the current project selection under a name."
       : dialog?.kind === "rename"
         ? "Change the name shown for this space."
-        : `Choose which projects belong to "${editingSpace?.name ?? ""}".`;
+        : `Image and projects of "${editingSpace?.name ?? ""}".`;
   const dialogSubmitLabel =
     dialog?.kind === "save" ? "Save" : dialog?.kind === "rename" ? "Rename" : "Save";
   const dialogSubmitDisabled =
     dialog?.kind === "membership" ? !membershipHasAvailable : dialogNameError !== null;
-
-  function persistSpaces(
-    update: (current: ReadonlyArray<SavedSidebarSpace>) => ReadonlyArray<SavedSidebarSpace>,
-  ): boolean {
-    let written: ReadonlyArray<SavedSidebarSpace> | undefined;
-    setSavedSpaces((current) => {
-      const next = update(current);
-      written = next;
-      return next;
-    });
-    try {
-      if (
-        written !== undefined &&
-        JSON.stringify(
-          getLocalStorageItem(SIDEBAR_SPACES_STORAGE_KEY, SavedSidebarSpacesSchema),
-        ) === JSON.stringify(written)
-      ) {
-        return true;
-      }
-    } catch {
-      // A browser policy can deny reads as well as writes.
-    }
-    toastManager.add({
-      type: "error",
-      title: "Could not save the space",
-      description: "Local storage is unavailable or full.",
-    });
-    return false;
-  }
-
-  function persistBuiltinOverrides(
-    update: (
-      current: ReadonlyArray<BuiltinSidebarSpaceOverride>,
-    ) => ReadonlyArray<BuiltinSidebarSpaceOverride>,
-  ): boolean {
-    let written: ReadonlyArray<BuiltinSidebarSpaceOverride> | undefined;
-    setBuiltinOverrides((current) => {
-      const next = update(current);
-      written = next;
-      return next;
-    });
-    try {
-      if (
-        written !== undefined &&
-        JSON.stringify(
-          getLocalStorageItem(
-            SIDEBAR_SPACE_OVERRIDES_STORAGE_KEY,
-            BuiltinSidebarSpaceOverridesSchema,
-          ),
-        ) === JSON.stringify(written)
-      ) {
-        return true;
-      }
-    } catch {
-      // A browser policy can deny reads as well as writes.
-    }
-    toastManager.add({
-      type: "error",
-      title: "Could not save the space",
-      description: "Local storage is unavailable or full.",
-    });
-    return false;
-  }
-
-  function persistLogoRecords(
-    update: (
-      current: ReadonlyArray<SidebarSpaceLogoRecord>,
-    ) => ReadonlyArray<SidebarSpaceLogoRecord>,
-  ): boolean {
-    let written: ReadonlyArray<SidebarSpaceLogoRecord> | undefined;
-    setLogoRecords((current) => {
-      const next = update(current);
-      written = next;
-      return next;
-    });
-    try {
-      if (
-        written !== undefined &&
-        JSON.stringify(
-          getLocalStorageItem(SIDEBAR_SPACE_LOGOS_STORAGE_KEY, SidebarSpaceLogoRecordsSchema),
-        ) === JSON.stringify(written)
-      ) {
-        return true;
-      }
-    } catch {
-      // A browser policy can deny reads as well as writes.
-    }
-    toastManager.add({
-      type: "error",
-      title: "Could not save the logo",
-      description: "Local storage is unavailable or full.",
-    });
-    return false;
-  }
 
   function requestLogoUpload(space: ResolvedSidebarSpace) {
     logoTargetSpaceRef.current = space.id;
@@ -460,7 +484,7 @@ export function SpacesBar({
         description:
           space.kind === "builtin"
             ? `Add a project named ${space.missingProjectNames.join(" or ")} to use this space.`
-            : "The projects saved in this space are no longer available. Edit it from the spaces menu.",
+            : "The projects saved in this space are no longer available. Edit it from the full list.",
       });
       return;
     }
@@ -478,7 +502,12 @@ export function SpacesBar({
       });
       return;
     }
-    setDialog({ kind: "save", name: "", projectKeys: uniqueKeys(currentScopeKeys) });
+    setDialog({
+      kind: "save",
+      name: "",
+      projectKeys: uniqueKeys(currentScopeKeys),
+      move: false,
+    });
   }
 
   function openRenameDialog(space: ResolvedSidebarSpace) {
@@ -507,38 +536,35 @@ export function SpacesBar({
     });
   }
 
-  function updateMembershipFromCurrent(space: ResolvedSidebarSpace) {
-    if (!canSaveCurrentScope) {
-      toastManager.add({
-        type: "info",
-        title: "No current selection",
-        description: "Choose one or more projects and try again.",
+  /** Leaves the project in one space only, or in none. */
+  function moveProject(key: string, targetId: string | null): boolean {
+    const placed = (keys: readonly string[], spaceId: string) =>
+      spaceId === targetId
+        ? uniqueKeys([...keys, key])
+        : keys.filter((candidate) => candidate !== key);
+    const changed = resolved.builtins.filter(
+      (space) => space.keys.includes(key) || space.id === targetId,
+    );
+    const builtinsSaved =
+      changed.length === 0 ||
+      persistBuiltinOverrides((current) => {
+        let next = current;
+        for (const space of changed) {
+          const stored = current.find((override) => override.id === space.id)?.projectKeys;
+          next = setBuiltinSidebarSpaceOverride(next, {
+            id: space.id,
+            projectKeys: placed(stored ?? space.keys, space.id),
+          });
+        }
+        return next;
       });
-      return;
-    }
-    const stored =
-      space.kind === "builtin"
-        ? persistBuiltinOverrides((current) =>
-            setBuiltinSidebarSpaceOverride(current, {
-              id: space.id,
-              projectKeys: currentScopeKeys,
-            }),
-          )
-        : persistSpaces((current) =>
-            current.map((saved) =>
-              saved.id === space.id
-                ? { ...saved, projectKeys: uniqueKeys(currentScopeKeys) }
-                : saved,
-            ),
-          );
-    if (!stored) {
-      return;
-    }
-    toastManager.add({
-      type: "success",
-      title: `Updated "${space.name}"`,
-      description: "The space now uses the current project selection.",
-    });
+    return (
+      builtinsSaved &&
+      (savedSpaces.length === 0 ||
+        persistSpaces((current) =>
+          current.map((space) => ({ ...space, projectKeys: placed(space.projectKeys, space.id) })),
+        ))
+    );
   }
 
   function resetBuiltinSpace(space: ResolvedSidebarSpace) {
@@ -575,6 +601,7 @@ export function SpacesBar({
         name: dialog.name,
         projectKeys: dialog.projectKeys,
       });
+      if (dialog.move && !dialog.projectKeys.every((key) => moveProject(key, null))) return;
       if (!persistSpaces((current) => [...current, created])) return;
       setDialog(null);
       toastManager.add({
@@ -660,36 +687,162 @@ export function SpacesBar({
     });
   }
 
-  const spaces = [...resolved.builtins, ...resolved.saved];
-  const openSpace = resolveOpenSidebarSpace(spaces, currentScopeKeys, lastSpaceId);
-  const spacedKeys = new Set(spaces.flatMap((space) => space.keys));
-  const looseGroups = scopeGroups.filter((group) => !spacedKeys.has(group.projectKey));
+  const bar = resolveBar({
+    layout,
+    spaces: [...resolved.builtins, ...resolved.saved],
+    groups: scopeGroups,
+    scopeKeys: currentScopeKeys,
+    lastSpaceId,
+  });
+  const chosenSpace =
+    bar.spaces.find((space) => space.id === lastSpaceId && isWhole(space)) ??
+    bar.spaces.find(isWhole);
 
-  const glowing = barStyle === "glow";
-  const Tile = glowing ? GlowTile : StatusTile;
-  const menuGroup = scopeGroups.find((group) => group.projectKey === projectMenu?.projectKey);
+  function isWhole(space: ResolvedSidebarSpace) {
+    return currentScopeKeys.length > 0 && sameSidebarScopeKeys(space.keys, currentScopeKeys);
+  }
 
-  const renderSpaceTile = (space: ResolvedSidebarSpace) => {
-    const isAll = space.kind === "all";
-    const selected = isAll
-      ? currentScopeKeys.length === 0
-      : openSpace?.id === space.id && sameSidebarScopeKeys(space.keys, currentScopeKeys);
-    const spaceEntries = entriesOf(entries, isAll ? null : space.groups);
-    // Its projects show their own marks beside it, so a total would only repeat them.
-    const isOpen = openSpace?.id === space.id && space.groups.length > 1;
+  function setItemHidden(id: string, hidden: boolean) {
+    persistLayout((current) => setHidden(current, id, hidden));
+  }
+
+  function moveItem(section: readonly string[], from: number, to: number) {
+    const all = [
+      ...bar.spaces.map((space) => space.id),
+      ...bar.groups.map((group) => group.projectKey),
+    ];
+    persistLayout((current) => ({ ...current, order: moveWithinSection(all, section, from, to) }));
+  }
+
+  function pickProject(group: SidebarProjectSnapshot) {
+    const parent = bar.spaces.find((space) => space.keys.includes(group.projectKey));
+    if (parent) setLastSpaceId(parent.id);
+    onSetProjectScopeKeys([group.projectKey]);
+  }
+
+  async function openMenu(
+    event: ReactMouseEvent,
+    items: readonly ContextMenuItem[],
+    run: (action: string) => void,
+  ) {
+    event.preventDefault();
+    const position = { x: event.clientX, y: event.clientY };
+    const source = contextMenuSourceOf(event);
+    try {
+      const action = await readLocalApi()?.contextMenu.show(items, position, source);
+      if (action) run(action);
+    } catch {
+      toastManager.add({ type: "error", title: "Could not open the menu" });
+    }
+  }
+
+  function openProjectMenu(event: ReactMouseEvent, group: SidebarProjectSnapshot) {
+    const key = group.projectKey;
+    const hidden = isProjectHidden(layout, group);
+    const inSpace = bar.spaces.some((space) => space.keys.includes(key));
+    const counts = countStatuses(entriesOf(entries, [group]));
+    const items: ContextMenuItem[] = [
+      ...(glowing && counts.length > 0
+        ? [
+            {
+              id: "counts",
+              label: counts.map(({ status, count }) => `${status.label} ${count}`).join(" · "),
+              header: true,
+            },
+          ]
+        : []),
+      { id: "new-thread", label: gt`New thread` },
+      { id: "copy-path", label: gt`Copy path` },
+      ...(projectActions.canPin(group)
+        ? [
+            group.pinned
+              ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
+              : { id: "pin", label: gt`Pin project`, icon: "pin" },
+          ]
+        : []),
+      {
+        id: "visibility",
+        label: hidden ? "Show in the bar" : "Hide from the bar",
+        separatorBefore: true,
+      },
+      {
+        id: "move",
+        label: "Move to space",
+        children: [
+          ...bar.spaces.map((space) => ({
+            id: `space:${space.id}`,
+            label: space.name,
+            checked: space.keys.includes(key),
+          })),
+          { id: "none", label: "No space", checked: !inSpace, separatorBefore: true },
+          { id: "new", label: "New space…" },
+        ],
+      },
+      { id: "settings", label: gt`Project settings`, icon: "settings", separatorBefore: true },
+    ];
+    void openMenu(event, items, (action) => {
+      if (action === "new-thread") projectActions.newThread(group);
+      else if (action === "copy-path") projectActions.copyPath(group);
+      else if (action === "pin" || action === "unpin") {
+        projectActions.setPinned(group, action === "pin");
+      } else if (action === "visibility") setItemHidden(key, !hidden);
+      else if (action === "settings") onOpenProjectSettings(group);
+      else if (action === "none") moveProject(key, null);
+      else if (action === "new") {
+        setDialog({ kind: "save", name: "", projectKeys: [key], move: true });
+      } else if (action.startsWith("space:")) moveProject(key, action.slice("space:".length));
+    });
+  }
+
+  function openSpaceMenu(event: ReactMouseEvent, space: ResolvedSidebarSpace) {
+    const hidden = isSpaceHidden(layout, space);
+    const items: ContextMenuItem[] = [
+      { id: "visibility", label: hidden ? "Show in the bar" : "Hide from the bar" },
+      { id: "edit", label: "Edit space…" },
+      ...(space.kind === "saved" ? [{ id: "rename", label: "Rename…" }] : []),
+      ...(space.kind === "saved"
+        ? [{ id: "delete", label: "Delete space", destructive: true, separatorBefore: true }]
+        : space.isOverridden
+          ? [{ id: "reset", label: "Reset space", separatorBefore: true }]
+          : []),
+    ];
+    void openMenu(event, items, (action) => {
+      if (action === "visibility") setItemHidden(space.id, !hidden);
+      else if (action === "edit") openMembershipDialog(space);
+      else if (action === "rename") openRenameDialog(space);
+      else if (action === "delete") deleteSpace(space);
+      else if (action === "reset") resetBuiltinSpace(space);
+    });
+  }
+
+  const renderProjectIcon = (group: SidebarProjectSnapshot, className: string) => (
+    <ProjectFavicon
+      project={group}
+      fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+      className={className}
+      defer
+    />
+  );
+
+  const renderSpaceTile = ({ space, groups, open, visiting }: BarItem & { kind: "space" }) => {
+    const selected = chosenSpace?.id === space.id;
+    const spaceEntries = entriesOf(entries, groups);
     return (
       <Tile
         key={space.id}
-        name={isAll ? gt`All projects` : space.name}
-        statuses={countStatuses(spaceEntries)}
+        name={space.name}
+        statuses={countStatuses(entriesOf(entries, space.groups))}
         selected={selected}
-        mark={selected || isAll || isOpen ? null : topMark(spaceEntries)}
-        quiet={isOpen}
+        showName={visiting && !open}
+        // Its projects show their own marks beside it, so a total would only repeat them.
+        mark={selected || open ? null : topMark(spaceEntries)}
+        shown={open ? [] : countStatuses(spaceEntries)}
         hint={space.isAvailable ? null : "No projects available"}
         onClick={() => {
           if (selected) onSetProjectScopeKeys([]);
           else selectSpace(space);
         }}
+        onContextMenu={(event) => openSpaceMenu(event, space)}
       >
         <SpaceIcon
           space={space}
@@ -706,8 +859,8 @@ export function SpacesBar({
   ) => {
     const key = group.projectKey;
     // With its whole space selected, the space is what stands out, not each project.
-    const wholeSpace = parent !== null && sameSidebarScopeKeys(parent.keys, currentScopeKeys);
-    const selected = !wholeSpace && currentScopeKeys.includes(key);
+    const inWholeSpace = chosenSpace !== undefined && chosenSpace.keys.length > 1;
+    const selected = !inWholeSpace && currentScopeKeys.includes(key);
     const projectEntries = entriesOf(entries, [group]);
     return (
       <Tile
@@ -728,113 +881,31 @@ export function SpacesBar({
             onSetProjectScopeKeys([key]);
           }
         }}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          if (!glowing) {
-            onOpenProjectSettings(group);
-            return;
-          }
-          setProjectMenu({ projectKey: key, position: { x: event.clientX, y: event.clientY } });
-          setProjectMenuOpen(true);
-        }}
+        onContextMenu={(event) => openProjectMenu(event, group)}
       >
-        <ProjectFavicon
-          project={group}
-          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className={glowing ? "size-7" : "size-6"}
-          defer
-        />
+        {renderProjectIcon(group, glowing ? "size-7" : "size-6")}
       </Tile>
     );
   };
 
-  const renderSpace = (space: ResolvedSidebarSpace) =>
-    openSpace?.id === space.id && space.groups.length > 1 ? (
+  const renderItem = (item: BarItem) => {
+    if (item.kind === "project") return renderProjectTile(item.group, null);
+    if (!item.open) return renderSpaceTile(item);
+    return (
       <div
-        key={space.id}
+        key={item.space.id}
         role="group"
-        aria-label={space.name}
-        data-open-space={space.id}
+        aria-label={item.space.name}
+        data-open-space={item.space.id}
         className="flex shrink-0 gap-0.5 rounded-lg bg-sidebar-row-hover/60"
       >
-        {renderSpaceTile(space)}
-        {space.groups.map((group) => renderProjectTile(group, space))}
+        {renderSpaceTile(item)}
+        {item.groups.map((group) => renderProjectTile(group, item.space))}
       </div>
-    ) : (
-      renderSpaceTile(space)
-    );
-
-  const renderSpaceManageItem = (space: ResolvedSidebarSpace) => {
-    const isBuiltin = space.kind === "builtin";
-    const logo = logoFor(space.id);
-    return (
-      <MenuSub key={space.id}>
-        <MenuSubTrigger>
-          <SpaceIcon space={space} logoSrc={logo.src} size="menu" />
-          <span className="min-w-0 flex-1 truncate" dir={textDirection(space.name)}>
-            {space.name}
-          </span>
-        </MenuSubTrigger>
-        <MenuSubPopup className="w-56">
-          <MenuItem onClick={() => requestLogoUpload(space)}>
-            <ImageIcon aria-hidden />
-            <MenuItemLabel>
-              {logo.source === "none" ? "Choose image…" : "Replace image…"}
-            </MenuItemLabel>
-          </MenuItem>
-          {logo.canRemove ? (
-            <MenuItem onClick={() => removeLogo(space)}>
-              <ImageOffIcon aria-hidden />
-              <MenuItemLabel>Remove image</MenuItemLabel>
-            </MenuItem>
-          ) : null}
-          {logo.canRestore ? (
-            <MenuItem onClick={() => restoreLogo(space)}>
-              <RotateCcwIcon aria-hidden />
-              <MenuItemLabel>Reset logo</MenuItemLabel>
-            </MenuItem>
-          ) : null}
-          <MenuSeparator />
-          {isBuiltin ? null : (
-            <MenuItem onClick={() => openRenameDialog(space)}>
-              <PencilIcon aria-hidden />
-              <MenuItemLabel>Rename…</MenuItemLabel>
-            </MenuItem>
-          )}
-          <MenuItem onClick={() => openMembershipDialog(space)}>
-            <ListChecksIcon aria-hidden />
-            <MenuItemLabel>Choose projects…</MenuItemLabel>
-          </MenuItem>
-          <MenuItem
-            disabled={!canSaveCurrentScope}
-            onClick={() => updateMembershipFromCurrent(space)}
-          >
-            <RefreshCwIcon aria-hidden />
-            <MenuItemLabel>Use current selection</MenuItemLabel>
-          </MenuItem>
-          {isBuiltin ? (
-            space.isOverridden ? (
-              <>
-                <MenuSeparator />
-                <MenuItem onClick={() => resetBuiltinSpace(space)}>
-                  <RotateCcwIcon aria-hidden />
-                  <MenuItemLabel>Reset space</MenuItemLabel>
-                </MenuItem>
-              </>
-            ) : null
-          ) : (
-            <>
-              <MenuSeparator />
-              <MenuItem variant="destructive" onClick={() => deleteSpace(space)}>
-                <Trash2Icon aria-hidden />
-                <MenuItemLabel>Delete space</MenuItemLabel>
-              </MenuItem>
-            </>
-          )}
-        </MenuSubPopup>
-      </MenuSub>
     );
   };
+
+  const outsideNeedsUser = topMark(entriesOf(entries, bar.outside)) === "pending";
 
   return (
     <>
@@ -856,16 +927,51 @@ export function SpacesBar({
         className="flex min-w-0 items-center gap-0.5 pt-1"
         onFocus={onFocus}
       >
-        {renderSpaceTile(resolved.all)}
-        <div
-          ref={scrollWithWheel}
-          data-testid="spaces-bar-strip"
-          className="flex min-w-0 flex-1 scroll-pe-5 gap-0.5 overflow-x-auto overscroll-x-contain py-1 pe-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        <Tile
+          name={gt`All projects`}
+          statuses={countStatuses(entries)}
+          selected={currentScopeKeys.length === 0}
+          // The rest of the bar already says it, project by project.
+          mark={null}
+          onClick={() => onSetProjectScopeKeys([])}
         >
-          {spaces.map(renderSpace)}
-          {looseGroups.map((group) => renderProjectTile(group, null))}
+          <LayersIcon className={glowing ? "size-5" : "size-4.5"} aria-hidden />
+        </Tile>
+        <div
+          ref={scrollWithMouse}
+          data-testid="spaces-bar-strip"
+          className="flex min-w-0 flex-1 select-none data-panning:cursor-grabbing data-panning:*:pointer-events-none scroll-pe-5 gap-0.5 overflow-x-auto overscroll-x-contain py-1 pe-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {bar.items.map(renderItem)}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
+          <SpacesList
+            spaces={bar.spaces}
+            groups={bar.groups}
+            entries={entries}
+            hiddenIds={
+              new Set([
+                ...bar.spaces.filter((space) => isSpaceHidden(layout, space)).map(({ id }) => id),
+                ...bar.groups
+                  .filter((group) => isProjectHidden(layout, group))
+                  .map((group) => group.projectKey),
+              ])
+            }
+            currentIds={new Set(chosenSpace ? [chosenSpace.id] : currentScopeKeys)}
+            mark={outsideNeedsUser ? "pending" : null}
+            nameOf={(group) => tileName(group, scopeGroups)}
+            renderSpaceIcon={(space) => (
+              <SpaceIcon space={space} logoSrc={logoFor(space.id).src} size="menu" />
+            )}
+            renderProjectIcon={(group) => renderProjectIcon(group, "size-4 shrink-0")}
+            onPickAll={() => onSetProjectScopeKeys([])}
+            onPickSpace={selectSpace}
+            onPickProject={pickProject}
+            onSetHidden={setItemHidden}
+            onMove={moveItem}
+            onSpaceMenu={openSpaceMenu}
+            onProjectMenu={openProjectMenu}
+          />
           <Menu>
             <SharedTooltipTrigger
               render={
@@ -874,17 +980,14 @@ export function SpacesBar({
                     <SidebarMenuButton
                       type="button"
                       size="icon"
-                      aria-label="Manage spaces"
+                      aria-label="Bar options"
                       className="relative size-7 shrink-0"
                     />
                   }
                 />
               }
               label={
-                <TooltipLabel
-                  title="Manage spaces"
-                  description="Add projects and create or edit spaces."
-                />
+                <TooltipLabel title="Bar options" description="Change the view, filter and add." />
               }
               side="bottom"
             >
@@ -901,6 +1004,27 @@ export function SpacesBar({
                 <MenuItemDetail>{pendingCount}</MenuItemDetail>
               </MenuCheckboxItem>
               <MenuSeparator />
+              {bar.spaces.length > 0 ? (
+                <>
+                  <MenuGroup>
+                    <MenuGroupLabel>View</MenuGroupLabel>
+                    <MenuRadioGroup
+                      value={bar.view}
+                      onValueChange={(view: BarView) =>
+                        persistLayout((current) => ({ ...current, view }))
+                      }
+                    >
+                      <MenuRadioItem value="spaces" closeOnClick>
+                        Spaces
+                      </MenuRadioItem>
+                      <MenuRadioItem value="projects" closeOnClick>
+                        Projects
+                      </MenuRadioItem>
+                    </MenuRadioGroup>
+                  </MenuGroup>
+                  <MenuSeparator />
+                </>
+              ) : null}
               <MenuGroup>
                 <MenuItem onClick={onOpenAddProject}>
                   <PlusIcon aria-hidden />
@@ -910,32 +1034,11 @@ export function SpacesBar({
                   <LayersIcon aria-hidden />
                   <MenuItemLabel>Save selection as space…</MenuItemLabel>
                 </MenuItem>
-                <MenuSeparator />
-                <MenuGroupLabel>Spaces</MenuGroupLabel>
-                {spaces.length === 0 ? (
-                  <p className="px-2 pb-1.5 text-xs leading-relaxed text-muted-foreground">
-                    Shift+click several projects and save them as a space.
-                  </p>
-                ) : (
-                  spaces.map(renderSpaceManageItem)
-                )}
               </MenuGroup>
             </MenuPopup>
           </Menu>
         </div>
       </div>
-      {projectMenu && menuGroup ? (
-        <ProjectMenu
-          project={menuGroup}
-          name={tileName(menuGroup, scopeGroups)}
-          statuses={countStatuses(entriesOf(entries, [menuGroup]))}
-          position={projectMenu.position}
-          open={projectMenuOpen}
-          onOpenChange={setProjectMenuOpen}
-          actions={projectActions}
-          onOpenSettings={onOpenProjectSettings}
-        />
-      ) : null}
       {pendingOnly ? (
         <button
           type="button"
@@ -1026,6 +1129,40 @@ export function SpacesBar({
               ) : null}
               {dialog?.kind === "membership" ? (
                 <div className="flex flex-col gap-2">
+                  {imageSpace && imageLogo ? (
+                    // Here and not in the native menu: a file picker needs a click in the page.
+                    <div className="flex items-center gap-2 pb-2">
+                      <SpaceIcon space={imageSpace} logoSrc={imageLogo.src} />
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() => requestLogoUpload(imageSpace)}
+                      >
+                        {imageLogo.source === "none" ? "Choose image…" : "Replace image…"}
+                      </Button>
+                      {imageLogo.canRemove ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => removeLogo(imageSpace)}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                      {imageLogo.canRestore ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => restoreLogo(imageSpace)}
+                        >
+                          Reset
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div className="flex items-center justify-between gap-2">
                     <Label id={membershipLabelId}>Projects</Label>
                     <Button

@@ -55,7 +55,7 @@ function SymbolGlyph({ symbol }: { symbol: Symbol }) {
 }
 
 /** One line per status: its symbol, its name and how many threads have it. */
-export function StatusRows({ statuses }: { statuses: readonly StatusCount[] }) {
+function StatusRows({ statuses }: { statuses: readonly StatusCount[] }) {
   return statuses.map((entry) => {
     const symbol = SYMBOLS[entry.kind];
     return (
@@ -74,7 +74,7 @@ export function StatusRows({ statuses }: { statuses: readonly StatusCount[] }) {
  */
 export function GlowTile(props: StatusTileProps) {
   const { name, statuses, selected } = props;
-  const symbols = new Set(props.quiet ? [] : statuses.map((entry) => SYMBOLS[entry.kind]));
+  const symbols = new Set((props.shown ?? statuses).map((entry) => SYMBOLS[entry.kind]));
   const glow = symbols.has("failed") ? "failed" : symbols.has("pending") ? "pending" : null;
   const top = (["snoozed", "limited"] as const).filter((symbol) => symbols.has(symbol));
   const bottom = (["waiting", "working", "done"] as const).filter((symbol) => symbols.has(symbol));
