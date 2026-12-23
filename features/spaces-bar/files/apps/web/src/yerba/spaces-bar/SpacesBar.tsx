@@ -12,6 +12,7 @@ import {
   RefreshCwIcon,
   RotateCcwIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { useGT } from "gt-react";
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -65,9 +66,11 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
   Menu,
+  MenuCheckboxItem,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
+  MenuItemDetail,
   MenuItemLabel,
   MenuPopup,
   MenuSeparator,
@@ -76,8 +79,8 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
-import { StatusTile } from "./StatusTile";
-import { countStatuses, entriesOf, pendingThreadKeys } from "./statusEntries";
+import { StatusGlyph, StatusTile } from "./StatusTile";
+import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
 import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -205,7 +208,7 @@ export function SpacesBar({
   onFocus,
 }: SpacesBarProps) {
   const gt = useGT();
-  const { entries, pendingOnly, togglePendingOnly } = state;
+  const { entries, pendingCount, pendingOnly, togglePendingOnly } = state;
   const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
   const [savedSpaces, setSavedSpaces] = useLocalStorage(
     SIDEBAR_SPACES_STORAGE_KEY,
@@ -650,25 +653,18 @@ export function SpacesBar({
       ? currentScopeKeys.length === 0
       : openSpace?.id === space.id && sameSidebarScopeKeys(space.keys, currentScopeKeys);
     const spaceEntries = entriesOf(entries, isAll ? null : space.groups);
-    const pendingCount = pendingThreadKeys(spaceEntries).size;
-    const hint = !space.isAvailable
-      ? "Sin proyectos disponibles"
-      : selected && pendingCount > 0
-        ? pendingOnly
-          ? "Clic: ver todas"
-          : "Clic: ver sólo pendientes"
-        : null;
+    // Its projects show their own marks beside it, so a total would only repeat them.
+    const repeats = isAll || (openSpace?.id === space.id && space.groups.length > 1);
     return (
       <StatusTile
         key={space.id}
         name={isAll ? gt`All projects` : space.name}
         statuses={countStatuses(spaceEntries)}
         selected={selected}
-        pendingCount={pendingCount}
-        pendingOnly={selected && pendingOnly}
-        hint={hint}
+        mark={selected || repeats ? null : topMark(spaceEntries)}
+        hint={space.isAvailable ? null : "Sin proyectos disponibles"}
         onClick={() => {
-          if (selected && pendingCount > 0) togglePendingOnly();
+          if (selected) onSetProjectScopeKeys([]);
           else selectSpace(space);
         }}
       >
@@ -685,12 +681,15 @@ export function SpacesBar({
     // With its whole space selected, the space is what stands out, not each project.
     const wholeSpace = parent !== null && sameSidebarScopeKeys(parent.keys, currentScopeKeys);
     const selected = !wholeSpace && currentScopeKeys.includes(key);
+    const projectEntries = entriesOf(entries, [group]);
     return (
       <StatusTile
         key={key}
         name={tileName(group, scopeGroups)}
-        statuses={countStatuses(entriesOf(entries, [group]))}
+        statuses={countStatuses(projectEntries)}
         selected={selected}
+        // The list below already shows the threads of a chosen project.
+        mark={selected ? null : topMark(projectEntries)}
         // Inside a space the name would push the space itself out of view. The tooltip has it.
         showName={selected && parent === null}
         onClick={(event) => {
@@ -829,7 +828,7 @@ export function SpacesBar({
         <div
           ref={scrollWithWheel}
           data-testid="spaces-bar-strip"
-          className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-1 scroll-pe-5 gap-0.5 overflow-x-auto overscroll-x-contain py-1 pe-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {spaces.map(renderSpace)}
           {looseGroups.map((group) => renderProjectTile(group, null))}
@@ -860,6 +859,16 @@ export function SpacesBar({
               <EllipsisIcon className="size-4" aria-hidden />
             </SharedTooltipTrigger>
             <MenuPopup align="end" className="w-60">
+              <MenuCheckboxItem
+                closeOnClick
+                checked={pendingOnly}
+                disabled={pendingCount === 0}
+                onCheckedChange={togglePendingOnly}
+              >
+                <MenuItemLabel>Sólo pendientes</MenuItemLabel>
+                <MenuItemDetail>{pendingCount}</MenuItemDetail>
+              </MenuCheckboxItem>
+              <MenuSeparator />
               <MenuGroup>
                 <MenuItem onClick={onOpenAddProject}>
                   <PlusIcon aria-hidden />
@@ -883,6 +892,18 @@ export function SpacesBar({
           </Menu>
         </div>
       </div>
+      {pendingOnly ? (
+        <button
+          type="button"
+          onClick={togglePendingOnly}
+          className="mt-0.5 flex h-6 w-fit cursor-pointer items-center gap-1.5 rounded-md bg-sidebar-row-hover px-2 text-xs text-sidebar-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <StatusGlyph mark="pending" />
+          Sólo pendientes
+          <XIcon className="size-3 text-sidebar-muted-foreground" aria-hidden />
+          <span className="sr-only">: quitar filtro</span>
+        </button>
+      ) : null}
       <Dialog
         open={dialogOpen}
         onOpenChange={(open) => {

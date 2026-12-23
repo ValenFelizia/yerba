@@ -10,7 +10,7 @@ import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { useUiStateStore } from "~/uiStateStore";
 
 type ThreadStatus = NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
-type StatusKind = ThreadStatus["icon"] | "limited" | "snoozed";
+type StatusKind = ThreadStatus["icon"] | "limited";
 
 // Lower is more urgent. Connection states are left out: they describe the machine, not the work.
 const STATUS_RANK: Partial<Record<ThreadStatus["icon"], number>> = {
@@ -25,18 +25,31 @@ const STATUS_RANK: Partial<Record<ThreadStatus["icon"], number>> = {
   done: 7,
 };
 
-const PENDING_KINDS: ReadonlySet<StatusKind> = new Set(["input", "action", "approval"]);
+/** What a status asks of the user: something from them, a result to read, or only patience. */
+export type StatusMark = "pending" | "done" | "working";
+
+// The rest stay in the tooltip: they ask for nothing now, or resume without the user.
+const MARKS: Partial<Record<StatusKind, StatusMark>> = {
+  input: "pending",
+  action: "pending",
+  approval: "pending",
+  request: "pending",
+  failed: "pending",
+  woke: "pending",
+  done: "done",
+  working: "working",
+};
 
 export interface ThreadStatusEntry {
   readonly threadKey: string;
   readonly projectRefKey: string;
-  readonly kind: StatusKind;
-  readonly status: Pick<ThreadStatus, "label" | "className">;
+  readonly mark: StatusMark | null;
+  readonly status: Pick<ThreadStatus, "label">;
   readonly rank: number;
 }
 
 export interface StatusCount {
-  readonly kind: StatusKind;
+  readonly mark: StatusMark | null;
   readonly status: ThreadStatusEntry["status"];
   readonly rank: number;
   readonly count: number;
@@ -67,9 +80,9 @@ function resolveStatusEntries(input: {
       entries.push({
         threadKey,
         projectRefKey,
-        status: { label: input.snoozedLabel, className: "text-foreground" },
+        status: { label: input.snoozedLabel },
         rank: 8,
-        kind: "snoozed",
+        mark: null,
       });
       continue;
     }
@@ -86,7 +99,7 @@ function resolveStatusEntries(input: {
       projectRefKey,
       status: topStatus,
       rank,
-      kind: resolvedStatus === "limited" ? "limited" : topStatus.icon,
+      mark: MARKS[resolvedStatus === "limited" ? "limited" : topStatus.icon] ?? null,
     });
   }
   return entries;
@@ -127,16 +140,22 @@ export function entriesOf(
 /** Each status among the entries with how many threads have it, most urgent first. */
 export function countStatuses(entries: readonly ThreadStatusEntry[]): StatusCount[] {
   const byLabel = new Map<string, StatusCount>();
-  for (const { status, rank, kind } of entries) {
+  for (const { status, rank, mark } of entries) {
     const count = (byLabel.get(status.label)?.count ?? 0) + 1;
-    byLabel.set(status.label, { status, rank, count, kind });
+    byLabel.set(status.label, { status, rank, count, mark });
   }
   return [...byLabel.values()].sort((a, b) => a.rank - b.rank);
 }
 
-/** Threads waiting on the user: input, action or approval. */
+/** The one mark that speaks for all the entries: what needs the user goes first. */
+export function topMark(entries: readonly ThreadStatusEntry[]): StatusMark | null {
+  const marks = new Set(entries.map((entry) => entry.mark));
+  return (["pending", "done", "working"] as const).find((mark) => marks.has(mark)) ?? null;
+}
+
+/** The threads behind the pending mark. */
 export function pendingThreadKeys(entries: readonly ThreadStatusEntry[]): ReadonlySet<string> {
   return new Set(
-    entries.filter((entry) => PENDING_KINDS.has(entry.kind)).map((entry) => entry.threadKey),
+    entries.filter((entry) => entry.mark === "pending").map((entry) => entry.threadKey),
   );
 }

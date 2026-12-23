@@ -130,10 +130,10 @@ describe("SpacesBar", () => {
     await expectText("scope", "");
   });
 
-  it("shows every status of a project, with failure ahead of attention", async () => {
+  it("sums each project up in one mark, what needs the user first", async () => {
     await using _screen = await render(
       <Harness
-        groups={[group("a"), group("b")]}
+        groups={["a", "b", "c", "d", "e"].map((id) => group(id))}
         threads={[
           thread("a", "waiting", { runtime: runtime("idle") }),
           thread("a", "working", { runtime: runtime("running") }),
@@ -144,19 +144,33 @@ describe("SpacesBar", () => {
             snoozedUntil: "2099-01-01T00:00:00.000Z",
           }),
           thread("b", "failed", { runtime: runtime("failed") }),
-          thread("b", "input", input),
-          thread("b", "settled", { runtime: runtime("failed"), settledOverride: "settled" }),
+          thread("b", "working", { runtime: runtime("running") }),
+          thread("c", "working", { runtime: runtime("running") }),
+          thread("c", "settled", { runtime: runtime("failed"), settledOverride: "settled" }),
+          thread("d", "limited", { runtime: runtime("failed", "usage_limit") }),
+          thread("d", "waiting", { runtime: runtime("idle") }),
+          thread("e", "working", { runtime: runtime("running") }),
+          thread("e", "done", {
+            latestRun: { status: "completed", completedAt: "2026-01-02T00:00:00.000Z" },
+            lastVisitedAt: "2026-01-01T00:00:00.000Z",
+          } as Partial<EnvironmentThreadShell>),
         ]}
       />,
     );
-    const a = button(/^a, /).element();
-    expect(a.getAttribute("data-highlight")).toBe("attention");
-    expect(
-      [...a.querySelectorAll("[data-dot]")].map((dot) => dot.getAttribute("data-dot")),
-    ).toEqual(["snoozed", "limited", "waiting", "working"]);
-    const b = button(/^b, /).element();
-    expect(b.getAttribute("data-highlight")).toBe("failed");
-    expect(b.getAttribute("aria-label")).toContain("Failed 1");
+    const marks = (name: RegExp) =>
+      [...button(name).element().querySelectorAll("[data-mark]")].map((mark) =>
+        mark.getAttribute("data-mark"),
+      );
+    expect(marks(/^a, /)).toEqual(["pending"]);
+    expect(marks(/^b, /)).toEqual(["pending"]);
+    expect(marks(/^c, /)).toEqual(["working"]);
+    expect(marks(/^d, /)).toEqual([]);
+    expect(marks(/^e, /)).toEqual(["done"]);
+    expect(button(/^b, /).element().getAttribute("aria-label")).toContain("Failed 1");
+    // The tile of every project would only repeat the others, and a chosen one has its list below.
+    expect(marks(/^All projects/)).toEqual([]);
+    await userEvent.click(button(/^c, /));
+    expect(marks(/^c, /)).toEqual([]);
   });
 
   it("lists only pending threads until they resolve or the scope changes", async () => {
@@ -167,19 +181,26 @@ describe("SpacesBar", () => {
       thread("notes", "input", input),
     ];
     await using screen = await render(<Harness groups={groups} threads={threads} />);
+    const mark = () => button(/^Studio/).element().querySelector("[data-mark]");
+    const onlyPending = async () => {
+      await userEvent.click(button(/^Administrar espacios/));
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Sólo pendientes/ }));
+    };
+    // Closed, the space speaks for its projects. Open, they speak for themselves.
+    expect(mark()?.getAttribute("data-mark")).toBe("pending");
     await userEvent.click(button(/^Studio/));
-    expect(
-      button(/^Studio/)
-        .element()
-        .querySelector("[data-pending-count]")?.textContent,
-    ).toBe("1");
-    await userEvent.click(button(/^Studio/));
+    expect(mark()).toBeNull();
+    await onlyPending();
     await expectText("listed", "web input");
+    await userEvent.click(button(/^Sólo pendientes/));
+    await expectText("listed", "web input,api quiet,notes input");
+
+    await onlyPending();
     await userEvent.click(button(/^notes/));
     await expectText("listed", "web input,api quiet,notes input");
 
     await userEvent.click(button(/^Studio/));
-    await userEvent.click(button(/^Studio/));
+    await onlyPending();
     await expectText("listed", "web input");
     await screen.rerender(
       <Harness groups={groups} threads={[thread("web", "input"), threads[1]!]} />,

@@ -14,6 +14,8 @@ export interface SpacesBarState {
   /** The threads the sidebar should list: all of them, or only the pending ones. */
   readonly threads: readonly EnvironmentThreadShell[];
   readonly entries: readonly ThreadStatusEntry[];
+  /** Pending threads in the current scope. */
+  readonly pendingCount: number;
   readonly pendingOnly: boolean;
   readonly togglePendingOnly: () => void;
 }
@@ -43,6 +45,7 @@ export function useSpacesBar(input: {
   return {
     threads: pendingOnly ? threads.filter((thread) => pending.has(threadKeyOf(thread))) : threads,
     entries,
+    pendingCount: pending.size,
     pendingOnly,
     togglePendingOnly: () => setFilteredScope(pendingOnly ? null : scope),
   };

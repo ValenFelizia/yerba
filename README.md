@@ -8,7 +8,7 @@ Acá no hay un fork. Cada mejora es una carpeta en `features/` que se aplica sob
 
 | Feature | Qué hace |
 | --- | --- |
-| `spaces-bar` | Espacios y sus proyectos en una sola fila, con estados y filtro de pendientes. Sin espacios configurados es una barra de proyectos. |
+| `spaces-bar` | Espacios y sus proyectos en una sola fila. Cada uno lleva una sola marca: ● te necesita, ✓ terminó, ○ está trabajando. El detalle aparece al pasar el mouse. |
 | `open-in-repo` | Abre el repositorio del proyecto en GitHub, GitLab u otro host desde los detalles del hilo. |
 | `compact-status` | Muestra el estado del hilo como icono junto al título. |
 
