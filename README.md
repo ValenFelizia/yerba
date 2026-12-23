@@ -10,7 +10,7 @@ Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop
 
 | Feature | What it does |
 | --- | --- |
-| [`spaces-bar`](features/spaces-bar/README.md) | Groups projects into spaces, all in one row above the thread list, with a mark on each one that needs you, has finished or is working. |
+| [`spaces-bar`](features/spaces-bar/README.md) | Groups projects into spaces, in one row above the thread list, with a mark on each one that needs you, has finished or is working. A searchable list has everything, including what you hide. |
 | [`open-in-repo`](features/open-in-repo/README.md) | Opens the project's repository on GitHub, GitLab or another host from the thread details. |
 | [`compact-status`](features/compact-status/README.md) | Shows each thread's status as an icon next to its title, so the time stays visible. |
 
