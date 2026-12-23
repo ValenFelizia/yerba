@@ -16,6 +16,12 @@ const WEB = path.join(SOURCE, "apps/web");
 const LOCAL_CONFIG = "apps/web/src/yerba/localConfig.ts";
 const WINDOWS = process.platform === "win32";
 
+// Commits in the managed source only, never in this repo. The message goes last.
+const COMMIT = [
+  ...["-c", "user.name=yerba", "-c", "user.email=yerba@localhost", "-c", "commit.gpgsign=false"],
+  ...["commit", "-q", "--no-verify", "-m"],
+];
+
 // Running `.cmd` launchers through the shell is deliberate, see `run`.
 process.noDeprecation = true;
 
@@ -196,10 +202,7 @@ function applyFeature(feature) {
     fs.cpSync(path.join(feature.directory, "files"), SOURCE, { recursive: true });
   }
   git(["add", "-A"]);
-  git([
-    ...["-c", "user.name=yerba", "-c", "user.email=yerba@localhost", "-c", "commit.gpgsign=false"],
-    ...["commit", "-q", "--no-verify", "-m", feature.name],
-  ]);
+  git([...COMMIT, feature.name]);
   return null;
 }
 
@@ -211,7 +214,7 @@ function applyAll(version, features, config) {
   const shared = path.join(REPO, "shared");
   fs.cpSync(shared, SOURCE, { recursive: true });
   git(["add", "-A"]);
-  git(["-c", "user.name=yerba", "-c", "user.email=yerba@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "shared"]);
+  git([...COMMIT, "shared"]);
   for (const feature of features) {
     const reason = applyFeature(feature);
     console.log(`    ${reason ? "OMITIDA" : "ok     "} ${feature.name}${reason ? `: ${reason}` : ""}`);
@@ -351,6 +354,9 @@ function exportFeatures() {
     if (patch) fs.writeFileSync(feature.patch, patch);
     const manifest = path.join(feature.directory, "feature.json");
     fs.writeFileSync(manifest, `${JSON.stringify({ ...readJson(manifest), base }, null, 2)}\n`);
+    // Exported work is safe, so commit it: a build only refuses to discard what is still dirty.
+    for (const file of [...files, ...feature.edits]) git(["add", "-A", "--", file], { allowFailure: true });
+    git([...COMMIT, feature.name], { allowFailure: true });
     console.log(`    ${feature.name}: exportada sobre ${base}`);
   }
 }
