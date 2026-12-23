@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
+  THREAD_DETAILS_PANEL_ROW_CLASS,
 } from "~/components/chat/threadDetailsPanelStyles";
 import { cn } from "~/lib/utils";
 import { resolveRepositoryLink } from "./repositoryLink";
@@ -23,7 +24,10 @@ export function OpenInRepositoryRow({
   const { Icon, label, url } = link;
   return (
     <a
-      className="flex h-8 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-foreground/80 no-underline outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className={cn(
+        "flex items-center border no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        THREAD_DETAILS_PANEL_ROW_CLASS,
+      )}
       href={url}
       target="_blank"
       rel="noopener noreferrer"

@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-untranslated-copy -- Spanish copy is fixed for this personal workspace switcher. */
+/* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import * as Schema from "effect/Schema";
 
 import {
@@ -36,7 +36,7 @@ export interface BuiltinSidebarSpaceDefinition {
 
 export const BUILTIN_SIDEBAR_SPACES: readonly BuiltinSidebarSpaceDefinition[] = LOCAL_SPACES;
 
-const RESERVED_SPACE_NAMES = ["Todos", ...BUILTIN_SIDEBAR_SPACES.map((space) => space.name)];
+const RESERVED_SPACE_NAMES = ["All projects", ...BUILTIN_SIDEBAR_SPACES.map((space) => space.name)];
 
 export interface ResolvedSidebarSpace {
   readonly id: string;
@@ -110,7 +110,7 @@ export function resolveAllProjectsSpace(): ResolvedSidebarSpace {
   return {
     id: ALL_PROJECTS_SPACE_ID,
     kind: "all",
-    name: "Todos",
+    name: "All projects",
     keys: [],
     groups: [],
     missingProjectNames: [],
@@ -268,20 +268,20 @@ export function sidebarSpaceNameError(input: {
   readonly editingId?: string | null | undefined;
 }): string | null {
   const normalized = normalizeSidebarSpaceName(input.name);
-  if (normalized.length === 0) return "Escribí un nombre.";
+  if (normalized.length === 0) return "Enter a name.";
   if ([...normalized].length > SIDEBAR_SPACE_NAME_MAX_LENGTH) {
-    return `Usá hasta ${SIDEBAR_SPACE_NAME_MAX_LENGTH} caracteres.`;
+    return `Use up to ${SIDEBAR_SPACE_NAME_MAX_LENGTH} characters.`;
   }
   const key = normalizeMatchName(normalized);
   if (RESERVED_SPACE_NAMES.some((name) => normalizeMatchName(name) === key)) {
-    return "Ese nombre está reservado.";
+    return "That name is reserved.";
   }
   if (
     input.spaces.some(
       (space) => space.id !== input.editingId && normalizeMatchName(space.name) === key,
     )
   ) {
-    return "Ya existe un espacio con ese nombre.";
+    return "A space with that name already exists.";
   }
   return null;
 }

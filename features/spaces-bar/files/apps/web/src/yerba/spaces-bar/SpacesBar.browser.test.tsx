@@ -183,8 +183,8 @@ describe("SpacesBar", () => {
     await using screen = await render(<Harness groups={groups} threads={threads} />);
     const mark = () => button(/^Studio/).element().querySelector("[data-mark]");
     const onlyPending = async () => {
-      await userEvent.click(button(/^Administrar espacios/));
-      await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Sólo pendientes/ }));
+      await userEvent.click(button(/^Manage spaces/));
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Only pending/ }));
     };
     // Closed, the space speaks for its projects. Open, they speak for themselves.
     expect(mark()?.getAttribute("data-mark")).toBe("pending");
@@ -192,7 +192,7 @@ describe("SpacesBar", () => {
     expect(mark()).toBeNull();
     await onlyPending();
     await expectText("listed", "web input");
-    await userEvent.click(button(/^Sólo pendientes/));
+    await userEvent.click(button(/^Only pending/));
     await expectText("listed", "web input,api quiet,notes input");
 
     await onlyPending();
@@ -211,7 +211,7 @@ describe("SpacesBar", () => {
   it("keeps edited members and an uploaded logo after a reload", async () => {
     const groups = [group("web"), group("api"), group("notes")];
     const menu = async (item: string) => {
-      await userEvent.click(button(/^Administrar espacios/));
+      await userEvent.click(button(/^Manage spaces/));
       await userEvent.click(page.getByRole("menuitem", { name: /Studio/ }));
       await userEvent.click(page.getByRole("menuitem", { name: item }));
     };
@@ -219,16 +219,16 @@ describe("SpacesBar", () => {
       root.querySelector<HTMLImageElement>('[data-space-logo="builtin:studio"]')?.src;
     {
       await using screen = await render(<Harness groups={groups} />);
-      await menu("Elegir proyectos…");
+      await menu("Choose projects…");
       await userEvent.click(page.getByRole("checkbox", { name: "notes" }));
-      await userEvent.click(page.getByRole("button", { name: "Guardar" }));
+      await userEvent.click(page.getByRole("button", { name: "Save" }));
 
       const canvas = document.createElement("canvas");
       canvas.width = 6;
       canvas.height = 3;
       canvas.getContext("2d")!.fillRect(0, 0, 6, 3);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
-      await menu("Reemplazar imagen…");
+      await menu("Replace image…");
       await userEvent.upload(
         page.getByTestId("space-logo-file-input"),
         new File([blob!], "logo.png", { type: "image/png" }),

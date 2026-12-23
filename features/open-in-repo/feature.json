@@ -1,5 +1,5 @@
 {
-  "description": "Abre el repositorio del proyecto en GitHub, GitLab u otro host desde los detalles del hilo.",
+  "description": "Opens the project's repository on GitHub, GitLab or another host from the thread details.",
   "authors": [
     "iledesma08"
   ],
