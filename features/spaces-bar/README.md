@@ -55,9 +55,19 @@ Click a space to list only its threads. It opens to show its projects beside it,
 | Shift+click a project | Adds it to the selection, or removes it |
 | Right-click a project | Starts a thread, copies its path, pins it, hides it, moves it to another space or opens its settings |
 | Right-click a space | Hides or edits it |
-| Drag the row, or scroll over it | Moves through the tiles that don't fit |
+| Scroll over the row, or drag it | Moves through the tiles that don't fit |
 
 The bar shows spaces, and only the open one shows its projects. To see every project instead, choose **⋯ → Projects**. Without any spaces, the bar always shows projects.
+
+## Dragging
+
+By default, dragging the row scrolls it. To rearrange spaces and projects right in the bar instead, set `"barDrag": "reorder"` in `config.local.json` and build again:
+
+<img src="screenshots/reorder.png" width="256" alt="A project being dragged, with a line where it will land">
+
+- A line shows where the tile will land. Spaces move among spaces, and projects among the ones beside them.
+- The full list follows the same order.
+- The mouse wheel still scrolls the row.
 
 ## Find anything in the full list
 

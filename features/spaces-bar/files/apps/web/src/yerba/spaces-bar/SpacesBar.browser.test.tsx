@@ -16,6 +16,7 @@ vi.mock("../localConfig", () => ({
   LOCAL_SPACES: [{ id: "builtin:studio", name: "Studio", projectNames: ["web", "api"] }],
   LOCAL_SPACE_LOGOS: { "builtin:studio": "data:image/svg+xml,<svg/>" },
   LOCAL_BAR_STYLE: "marks",
+  LOCAL_BAR_DRAG: "scroll",
 }));
 
 const environmentId = EnvironmentId.make("local");
@@ -75,6 +76,7 @@ const projectActions = {
 
 function Harness(props: {
   barStyle?: "marks" | "glow";
+  barDrag?: "scroll" | "reorder";
   groups: readonly SidebarProjectSnapshot[];
   threads?: readonly EnvironmentThreadShell[];
 }) {
@@ -101,6 +103,7 @@ function Harness(props: {
           onOpenProjectSettings={openSettings}
           projectActions={projectActions}
           {...(props.barStyle ? { barStyle: props.barStyle } : {})}
+          {...(props.barDrag ? { barDrag: props.barDrag } : {})}
           onOpenAddProject={vi.fn()}
           onFocus={vi.fn()}
         />
@@ -234,6 +237,53 @@ describe("SpacesBar", () => {
       .toEqual(["p2", "p0", "p1"]);
     await expectText("scope", "");
   });
+
+  it.each(["marks", "glow"] as const)(
+    "moves tiles by dragging when configured to, in the %s style",
+    async (barStyle) => {
+      localStorage.setItem(
+        "t3.sidebar.spaces.v1",
+        JSON.stringify([{ id: "home", name: "Home", projectKeys: ["notes"] }]),
+      );
+      const tiles = () =>
+        [...page.getByTestId("spaces-bar-strip").element().querySelectorAll("button")].map(
+          (tile) => tile.getAttribute("aria-label")!.split(",")[0],
+        );
+      const end = { targetPosition: { x: 30, y: 18 } };
+      const groups = ["web", "api", "notes", "misc"].map((id) => group(id));
+      {
+        await using _screen = await render(
+          <Harness barStyle={barStyle} barDrag="reorder" groups={groups} />,
+        );
+        expect(tiles()).toEqual(["Studio", "Home"]);
+        await userEvent.dragAndDrop(button(/^Studio/), button(/^Home/), end);
+        await expect.poll(tiles).toEqual(["Home", "Studio"]);
+        // Dragging chooses nothing.
+        await expectText("scope", "");
+
+        await userEvent.click(button(/^Studio/));
+        await userEvent.dragAndDrop(button(/^web/), button(/^api/), end);
+        await expect.poll(tiles).toEqual(["Home", "Studio", "api", "web"]);
+        // A project does not land among spaces.
+        await userEvent.dragAndDrop(button(/^web/), button(/^Home/));
+        expect(tiles()).toEqual(["Home", "Studio", "api", "web"]);
+        await expect.poll(() => document.querySelector("[data-dragging], [data-drop]")).toBeNull();
+
+        await userEvent.click(button(/^Bar options/));
+        await userEvent.click(page.getByRole("menuitemradio", { name: "Projects" }));
+        await userEvent.click(button(/^All projects/));
+        await userEvent.dragAndDrop(button(/^misc/), button(/^api/), {
+          targetPosition: { x: 5, y: 18 },
+        });
+        await expect.poll(() => tiles()[0]).toBe("misc");
+      }
+      // The order survives a reload.
+      await using _screen = await render(
+        <Harness barStyle={barStyle} barDrag="reorder" groups={groups} />,
+      );
+      expect(tiles()[0]).toBe("misc");
+    },
+  );
 
   it("sums each project up in one mark, what needs the user first", async () => {
     await using _screen = await render(

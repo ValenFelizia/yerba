@@ -88,11 +88,17 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "~/components/ui/menu";
-import { LOCAL_BAR_STYLE, type LocalBarStyle } from "../localConfig";
+import {
+  LOCAL_BAR_DRAG,
+  LOCAL_BAR_STYLE,
+  type LocalBarDrag,
+  type LocalBarStyle,
+} from "../localConfig";
 import { GlowTile } from "./GlowTile";
 import { StatusGlyph, StatusTile } from "./StatusTile";
 import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
+import { useTileDrag } from "./useTileDrag";
 import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { toastManager } from "~/components/ui/toast";
@@ -135,6 +141,7 @@ export interface SpacesBarProps {
   readonly projectActions: ProjectActions;
   readonly onFocus: () => void;
   readonly barStyle?: LocalBarStyle;
+  readonly barDrag?: LocalBarDrag;
 }
 
 /** Local storage that says so when a change could not be saved. */
@@ -196,12 +203,8 @@ function tileName(project: SidebarProjectSnapshot, projects: readonly SidebarPro
 
 const PAN_THRESHOLD_PX = 5;
 
-/** Lets a mouse drag the strip like a finger would, and turns a vertical wheel sideways. */
-function scrollWithMouse(strip: HTMLDivElement) {
-  let press: { readonly x: number; readonly scrollLeft: number } | null = null;
-  let panning = false;
-  const listeners = new AbortController();
-  const { signal } = listeners;
+/** Turns a vertical wheel sideways. */
+function scrollWithWheel(strip: HTMLDivElement) {
   const onWheel = (event: WheelEvent) => {
     // Horizontal input scrolls natively.
     if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
@@ -212,6 +215,18 @@ function scrollWithMouse(strip: HTMLDivElement) {
     strip.scrollLeft += delta;
     event.preventDefault();
   };
+  // React's onWheel is passive, so it cannot keep the wheel from scrolling anything else.
+  strip.addEventListener("wheel", onWheel, { passive: false });
+  return () => strip.removeEventListener("wheel", onWheel);
+}
+
+/** Also lets a mouse drag the strip like a finger would. */
+function scrollWithMouse(strip: HTMLDivElement) {
+  const stopWheel = scrollWithWheel(strip);
+  let press: { readonly x: number; readonly scrollLeft: number } | null = null;
+  let panning = false;
+  const listeners = new AbortController();
+  const { signal } = listeners;
   const onPointerDown = (event: PointerEvent) => {
     panning = false;
     press =
@@ -242,8 +257,6 @@ function scrollWithMouse(strip: HTMLDivElement) {
     event.preventDefault();
     event.stopPropagation();
   };
-  // React's onWheel is passive, so it cannot keep the wheel from scrolling anything else.
-  strip.addEventListener("wheel", onWheel, { passive: false, signal });
   strip.addEventListener("pointerdown", onPointerDown, { signal });
   strip.addEventListener("pointermove", onPointerMove, { signal });
   strip.addEventListener("pointerup", onPointerEnd, { signal });
@@ -251,7 +264,10 @@ function scrollWithMouse(strip: HTMLDivElement) {
   strip.addEventListener("click", onClick, { capture: true, signal });
   // The browser's own image drag would take over the gesture.
   strip.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
-  return () => listeners.abort();
+  return () => {
+    stopWheel();
+    listeners.abort();
+  };
 }
 
 function initialsOf(name: string): string {
@@ -327,6 +343,7 @@ export function SpacesBar({
   projectActions,
   onFocus,
   barStyle = LOCAL_BAR_STYLE,
+  barDrag = LOCAL_BAR_DRAG,
 }: SpacesBarProps) {
   const gt = useGT();
   const glowing = barStyle === "glow";
@@ -714,6 +731,13 @@ export function SpacesBar({
     persistLayout((current) => ({ ...current, order: moveWithinSection(all, section, from, to) }));
   }
 
+  const tileDrag = useTileDrag(moveItem);
+  const dragOf = barDrag === "reorder" ? tileDrag : () => undefined;
+  const spaceSection = bar.items.flatMap((item) => (item.kind === "space" ? [item.space.id] : []));
+  const projectSection = bar.items.flatMap((item) =>
+    item.kind === "project" ? [item.group.projectKey] : [],
+  );
+
   function pickProject(group: SidebarProjectSnapshot) {
     const parent = bar.spaces.find((space) => space.keys.includes(group.projectKey));
     if (parent) setLastSpaceId(parent.id);
@@ -843,6 +867,7 @@ export function SpacesBar({
           else selectSpace(space);
         }}
         onContextMenu={(event) => openSpaceMenu(event, space)}
+        drag={dragOf("spaces", space.id, spaceSection)}
       >
         <SpaceIcon
           space={space}
@@ -856,6 +881,7 @@ export function SpacesBar({
   const renderProjectTile = (
     group: SidebarProjectSnapshot,
     parent: ResolvedSidebarSpace | null,
+    section: readonly string[],
   ) => {
     const key = group.projectKey;
     // With its whole space selected, the space is what stands out, not each project.
@@ -882,6 +908,7 @@ export function SpacesBar({
           }
         }}
         onContextMenu={(event) => openProjectMenu(event, group)}
+        drag={dragOf(parent ? `space:${parent.id}` : "projects", key, section)}
       >
         {renderProjectIcon(group, glowing ? "size-7" : "size-6")}
       </Tile>
@@ -889,8 +916,11 @@ export function SpacesBar({
   };
 
   const renderItem = (item: BarItem) => {
-    if (item.kind === "project") return renderProjectTile(item.group, null);
+    if (item.kind === "project") {
+      return renderProjectTile(item.group, null, projectSection);
+    }
     if (!item.open) return renderSpaceTile(item);
+    const section = item.groups.map((group) => group.projectKey);
     return (
       <div
         key={item.space.id}
@@ -900,7 +930,7 @@ export function SpacesBar({
         className="flex shrink-0 gap-0.5 rounded-lg bg-sidebar-row-hover/60"
       >
         {renderSpaceTile(item)}
-        {item.groups.map((group) => renderProjectTile(group, item.space))}
+        {item.groups.map((group) => renderProjectTile(group, item.space, section))}
       </div>
     );
   };
@@ -938,7 +968,7 @@ export function SpacesBar({
           <LayersIcon className={glowing ? "size-5" : "size-4.5"} aria-hidden />
         </Tile>
         <div
-          ref={scrollWithMouse}
+          ref={barDrag === "scroll" ? scrollWithMouse : scrollWithWheel}
           data-testid="spaces-bar-strip"
           className="flex min-w-0 flex-1 select-none data-panning:cursor-grabbing data-panning:*:pointer-events-none scroll-pe-5 gap-0.5 overflow-x-auto overscroll-x-contain py-1 pe-5 [mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >

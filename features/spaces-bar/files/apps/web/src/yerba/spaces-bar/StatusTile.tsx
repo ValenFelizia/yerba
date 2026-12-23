@@ -1,8 +1,9 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import type { StatusCount, StatusMark } from "./statusEntries";
+import { TILE_DRAG_CLASS } from "./useTileDrag";
 
 export function revealTile(tile: HTMLButtonElement | null) {
   tile?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -52,6 +53,8 @@ export interface StatusTileProps {
   readonly shown?: readonly StatusCount[];
   readonly onClick: (event: MouseEvent) => void;
   readonly onContextMenu?: (event: MouseEvent) => void;
+  /** From `useTileDrag`, when dragging a tile moves it. */
+  readonly drag?: ComponentProps<"button"> | undefined;
   readonly children: ReactNode;
 }
 
@@ -62,6 +65,7 @@ export function StatusTile(props: StatusTileProps) {
       side="bottom"
       render={
         <button
+          {...props.drag}
           ref={selected ? revealTile : undefined}
           type="button"
           aria-pressed={selected}
@@ -72,6 +76,7 @@ export function StatusTile(props: StatusTileProps) {
           onClick={props.onClick}
           onContextMenu={props.onContextMenu}
           className={cn(
+            props.drag && TILE_DRAG_CLASS,
             "relative flex h-9 min-w-9 max-w-40 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             selected &&
               "bg-sidebar-row-hover text-sidebar-foreground ring-1 ring-inset ring-sidebar-foreground/45",
