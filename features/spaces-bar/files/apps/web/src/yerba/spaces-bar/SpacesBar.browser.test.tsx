@@ -103,6 +103,11 @@ const button = (name: RegExp) => page.getByRole("button", { name });
 const expectText = (testId: "scope" | "listed", text: string) =>
   expect.poll(() => page.getByTestId(testId).element().textContent).toBe(text);
 
+const openList = () => userEvent.click(button(/^Lista completa/));
+const row = (name: RegExp) => page.getByRole("option", { name });
+const menuItem = (name: string | RegExp) => page.getByRole("menuitem", { name });
+const rightClick = (name: RegExp) => userEvent.click(button(name), { button: "right" });
+
 beforeEach(() => localStorage.clear());
 
 describe("SpacesBar", () => {
@@ -110,9 +115,8 @@ describe("SpacesBar", () => {
     await using _screen = await render(
       <Harness groups={[group("web"), group("api"), group("notes")]} />,
     );
-    // Closed, a space stands for its projects. A project outside every space stays in the row.
+    // Closed, a space stands for its projects.
     await expect.element(button(/^web/)).not.toBeInTheDocument();
-    await expect.element(button(/^notes/)).toBeVisible();
 
     await userEvent.click(button(/^Studio/));
     await expectText("scope", "web,api");
@@ -120,20 +124,106 @@ describe("SpacesBar", () => {
     await expectText("scope", "api");
     await expect.element(button(/^web/)).toBeVisible();
 
-    // The chosen project again returns to its space, and a loose one closes the space.
+    // The chosen project again returns to its space, and that space again to everything.
     await userEvent.click(button(/^api/));
     await expectText("scope", "web,api");
-    await userEvent.click(button(/^notes/));
+    await userEvent.click(button(/^Studio/));
+    await expectText("scope", "");
+
+    // The other view has every project and no spaces.
+    await userEvent.click(button(/^Opciones de la barra/));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Proyectos" }));
+    await expect.element(button(/^notes/)).toBeVisible();
+    await expect.element(button(/^Studio/)).not.toBeInTheDocument();
+  });
+
+  it("finds anything in the full list, and keeps it in the bar while it is chosen", async () => {
+    await using _screen = await render(
+      <Harness
+        groups={[group("web"), group("api"), group("notes")]}
+        threads={[thread("notes", "input", input)]}
+      />,
+    );
+    // The bar has no tile for this project, so the list's button speaks for it.
+    await expect.element(button(/^Lista completa, con pendientes/)).toBeVisible();
+    await openList();
+    await userEvent.keyboard("not{Enter}");
     await expectText("scope", "notes");
-    await expect.element(button(/^web/)).not.toBeInTheDocument();
-    await userEvent.click(button(/^notes/));
+    await expect.element(button(/^notes/)).toBeVisible();
+    await expect.element(row(/notes/)).not.toBeInTheDocument();
+    await userEvent.click(button(/^All projects/));
+    await expect.element(button(/^notes/)).not.toBeInTheDocument();
+  });
+
+  it("hides a project from the bar and brings it back from the list", async () => {
+    await using _screen = await render(
+      <Harness
+        groups={[group("web"), group("api")]}
+        threads={[thread("api", "input", input), thread("web", "quiet")]}
+      />,
+    );
+    await userEvent.click(button(/^Studio/));
+    await rightClick(/^api/);
+    await userEvent.click(menuItem("Ocultar de la barra"));
+    await expect.element(button(/^api/)).not.toBeInTheDocument();
+    // Its threads stay, and what it needs moves to the list's button.
+    await expectText("listed", "api input,web quiet");
+    await expect.element(button(/^Lista completa, con pendientes/)).toBeVisible();
+
+    await openList();
+    await expect.element(row(/^api/)).not.toBeInTheDocument();
+    await userEvent.click(button(/^Ocultos/));
+    await userEvent.hover(row(/^api/));
+    await userEvent.click(button(/^Mostrar en la barra: api/));
+    await userEvent.keyboard("api{Enter}");
+    await expectText("scope", "api");
+    await expect.element(button(/^api/)).toBeVisible();
+  });
+
+  it("moves a project to another space", async () => {
+    await using _screen = await render(<Harness groups={[group("web"), group("notes")]} />);
+    await openList();
+    await userEvent.click(row(/^notes/));
+    await rightClick(/^notes/);
+    await userEvent.click(menuItem(/^Mover a espacio/));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Studio" }));
+    await expect.poll(() => document.querySelector("[data-open-space]")).not.toBeNull();
+    await userEvent.click(button(/^Studio/));
+    await expectText("scope", "web,notes");
+  });
+
+  it("drags the strip without choosing, and drags a list row to reorder", async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `p${index}`);
+    localStorage.setItem(
+      "t3.sidebar.bar.v1",
+      JSON.stringify({ view: "projects", order: [], hidden: [], shown: [] }),
+    );
+    await using _screen = await render(<Harness groups={names.map((name) => group(name))} />);
+    const strip = page.getByTestId("spaces-bar-strip").element();
+    await userEvent.dragAndDrop(button(/^p4/), button(/^p1$/));
+    expect(strip.scrollLeft).toBeGreaterThan(50);
+    await expectText("scope", "");
+    // A plain click right after a drag still chooses.
+    await userEvent.click(button(/^p5/));
+    await expectText("scope", "p5");
+    await userEvent.click(button(/^All projects/));
+
+    await openList();
+    await userEvent.dragAndDrop(row(/^p2/), row(/^p0/), { steps: 12 });
+    await expect
+      .poll(() =>
+        [...document.querySelectorAll("[data-row^=p]")]
+          .slice(0, 3)
+          .map((item) => item.getAttribute("data-row")),
+      )
+      .toEqual(["p2", "p0", "p1"]);
     await expectText("scope", "");
   });
 
   it("sums each project up in one mark, what needs the user first", async () => {
     await using _screen = await render(
       <Harness
-        groups={["a", "b", "c", "d", "e"].map((id) => group(id))}
+        groups={["web", "a", "b", "c", "d", "e"].map((id) => group(id))}
         threads={[
           thread("a", "waiting", { runtime: runtime("idle") }),
           thread("a", "working", { runtime: runtime("running") }),
@@ -157,6 +247,8 @@ describe("SpacesBar", () => {
         ]}
       />,
     );
+    await userEvent.click(button(/^Opciones de la barra/));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Proyectos" }));
     const marks = (name: RegExp) =>
       [...button(name).element().querySelectorAll("[data-mark]")].map((mark) =>
         mark.getAttribute("data-mark"),
@@ -183,7 +275,7 @@ describe("SpacesBar", () => {
     await using screen = await render(<Harness groups={groups} threads={threads} />);
     const mark = () => button(/^Studio/).element().querySelector("[data-mark]");
     const onlyPending = async () => {
-      await userEvent.click(button(/^Administrar espacios/));
+      await userEvent.click(button(/^Opciones de la barra/));
       await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Sólo pendientes/ }));
     };
     // Closed, the space speaks for its projects. Open, they speak for themselves.
@@ -196,10 +288,9 @@ describe("SpacesBar", () => {
     await expectText("listed", "web input,api quiet,notes input");
 
     await onlyPending();
-    await userEvent.click(button(/^notes/));
+    await userEvent.click(button(/^api/));
     await expectText("listed", "web input,api quiet,notes input");
-
-    await userEvent.click(button(/^Studio/));
+    await userEvent.click(button(/^api/));
     await onlyPending();
     await expectText("listed", "web input");
     await screen.rerender(
@@ -210,16 +301,15 @@ describe("SpacesBar", () => {
 
   it("keeps edited members and an uploaded logo after a reload", async () => {
     const groups = [group("web"), group("api"), group("notes")];
-    const menu = async (item: string) => {
-      await userEvent.click(button(/^Administrar espacios/));
-      await userEvent.click(page.getByRole("menuitem", { name: /Studio/ }));
-      await userEvent.click(page.getByRole("menuitem", { name: item }));
+    const edit = async () => {
+      await rightClick(/^Studio/);
+      await userEvent.click(menuItem("Editar espacio…"));
     };
     const logo = (root: Element) =>
       root.querySelector<HTMLImageElement>('[data-space-logo="builtin:studio"]')?.src;
     {
       await using screen = await render(<Harness groups={groups} />);
-      await menu("Elegir proyectos…");
+      await edit();
       await userEvent.click(page.getByRole("checkbox", { name: "notes" }));
       await userEvent.click(page.getByRole("button", { name: "Guardar" }));
 
@@ -228,7 +318,8 @@ describe("SpacesBar", () => {
       canvas.height = 3;
       canvas.getContext("2d")!.fillRect(0, 0, 6, 3);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
-      await menu("Reemplazar imagen…");
+      await edit();
+      await userEvent.click(button(/^Reemplazar imagen/));
       await userEvent.upload(
         page.getByTestId("space-logo-file-input"),
         new File([blob!], "logo.png", { type: "image/png" }),

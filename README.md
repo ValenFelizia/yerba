@@ -8,7 +8,7 @@ Acá no hay un fork. Cada mejora es una carpeta en `features/` que se aplica sob
 
 | Feature | Qué hace |
 | --- | --- |
-| `spaces-bar` | Espacios y sus proyectos en una sola fila. Cada uno lleva una sola marca: ● te necesita, ✓ terminó, ○ está trabajando. El detalle aparece al pasar el mouse. |
+| `spaces-bar` | Espacios o proyectos en una sola fila, con una marca cada uno: ● te necesita, ✓ terminó, ○ está trabajando. Se arrastra para desplazarla. Con click derecho se oculta o se mueve de espacio. La lista completa (`⌄`) tiene buscador, orden y lo oculto. |
 | `open-in-repo` | Abre el repositorio del proyecto en GitHub, GitLab u otro host desde los detalles del hilo. |
 | `compact-status` | Muestra el estado del hilo como icono junto al título. |
 
@@ -47,6 +47,8 @@ Copiá `config.example.json` como `config.local.json`. Ese archivo y la carpeta 
 
 - `features`: cuáles activar. Sin esta clave se activan todas.
 - `spaces`: tus espacios iniciales. `projects` lleva el título o la carpeta exacta de cada proyecto. También podés crearlos desde la app.
+
+Lo que ocultás, el orden y la vista elegida quedan guardados en la app, en esa computadora. Las copias en worktrees arrancan ocultas.
 
 ## Cambiar una feature
 

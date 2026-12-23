@@ -65,7 +65,7 @@ export function workspaceFolderName(workspaceRoot: string): string {
   return trimmed.split(/[\\/]/).at(-1) ?? "";
 }
 
-function isIsolatedWorktreeWorkspaceRoot(workspaceRoot: string): boolean {
+export function isIsolatedWorktreeWorkspaceRoot(workspaceRoot: string): boolean {
   const normalized = workspaceRoot.trim().replaceAll("\\", "/").toLowerCase();
   return (
     /(?:^|\/)\.t3\/worktrees(?:\/|$)/.test(normalized) ||
@@ -159,12 +159,24 @@ export function resolveBuiltinSidebarSpace(
       isAvailable: keys.length > 0,
     };
   }
-  const groups = scopeGroups.filter((group) =>
+  const projects = scopeGroups.filter((group) =>
     definition.projectNames.some((name) => groupMatchesExactProjectName(group, name)),
   );
+  // A worktree copy joins only by its own full title, when no project answers to that name.
+  const copies = scopeGroups.filter((group) =>
+    definition.projectNames.some(
+      (name) =>
+        isIsolatedWorktreeWorkspaceRoot(group.workspaceRoot) &&
+        normalizeMatchName(group.title) === normalizeMatchName(name) &&
+        !projects.some((project) => groupMatchesExactProjectName(project, name)),
+    ),
+  );
+  const groups = [...projects, ...copies];
   const keys = uniqueKeys(groups.map((group) => group.projectKey));
   const missingProjectNames = definition.projectNames.filter(
-    (name) => !groups.some((group) => groupMatchesExactProjectName(group, name)),
+    (name) =>
+      !projects.some((group) => groupMatchesExactProjectName(group, name)) &&
+      !copies.some((group) => normalizeMatchName(group.title) === normalizeMatchName(name)),
   );
   return {
     id: definition.id,
