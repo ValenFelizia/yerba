@@ -103,7 +103,7 @@ const button = (name: RegExp) => page.getByRole("button", { name });
 const expectText = (testId: "scope" | "listed", text: string) =>
   expect.poll(() => page.getByTestId(testId).element().textContent).toBe(text);
 
-const openList = () => userEvent.click(button(/^Lista completa/));
+const openList = () => userEvent.click(button(/^Full list/));
 const row = (name: RegExp) => page.getByRole("option", { name });
 const menuItem = (name: string | RegExp) => page.getByRole("menuitem", { name });
 const rightClick = (name: RegExp) => userEvent.click(button(name), { button: "right" });
@@ -131,8 +131,8 @@ describe("SpacesBar", () => {
     await expectText("scope", "");
 
     // The other view has every project and no spaces.
-    await userEvent.click(button(/^Opciones de la barra/));
-    await userEvent.click(page.getByRole("menuitemradio", { name: "Proyectos" }));
+    await userEvent.click(button(/^Bar options/));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Projects" }));
     await expect.element(button(/^notes/)).toBeVisible();
     await expect.element(button(/^Studio/)).not.toBeInTheDocument();
   });
@@ -145,7 +145,7 @@ describe("SpacesBar", () => {
       />,
     );
     // The bar has no tile for this project, so the list's button speaks for it.
-    await expect.element(button(/^Lista completa, con pendientes/)).toBeVisible();
+    await expect.element(button(/^Full list, with pending/)).toBeVisible();
     await openList();
     await userEvent.keyboard("not{Enter}");
     await expectText("scope", "notes");
@@ -164,17 +164,17 @@ describe("SpacesBar", () => {
     );
     await userEvent.click(button(/^Studio/));
     await rightClick(/^api/);
-    await userEvent.click(menuItem("Ocultar de la barra"));
+    await userEvent.click(menuItem("Hide from the bar"));
     await expect.element(button(/^api/)).not.toBeInTheDocument();
     // Its threads stay, and what it needs moves to the list's button.
     await expectText("listed", "api input,web quiet");
-    await expect.element(button(/^Lista completa, con pendientes/)).toBeVisible();
+    await expect.element(button(/^Full list, with pending/)).toBeVisible();
 
     await openList();
     await expect.element(row(/^api/)).not.toBeInTheDocument();
-    await userEvent.click(button(/^Ocultos/));
+    await userEvent.click(button(/^Hidden/));
     await userEvent.hover(row(/^api/));
-    await userEvent.click(button(/^Mostrar en la barra: api/));
+    await userEvent.click(button(/^Show in the bar: api/));
     await userEvent.keyboard("api{Enter}");
     await expectText("scope", "api");
     await expect.element(button(/^api/)).toBeVisible();
@@ -185,7 +185,7 @@ describe("SpacesBar", () => {
     await openList();
     await userEvent.click(row(/^notes/));
     await rightClick(/^notes/);
-    await userEvent.click(menuItem(/^Mover a espacio/));
+    await userEvent.click(menuItem(/^Move to space/));
     await userEvent.click(page.getByRole("menuitemradio", { name: "Studio" }));
     await expect.poll(() => document.querySelector("[data-open-space]")).not.toBeNull();
     await userEvent.click(button(/^Studio/));
@@ -247,8 +247,8 @@ describe("SpacesBar", () => {
         ]}
       />,
     );
-    await userEvent.click(button(/^Opciones de la barra/));
-    await userEvent.click(page.getByRole("menuitemradio", { name: "Proyectos" }));
+    await userEvent.click(button(/^Bar options/));
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Projects" }));
     const marks = (name: RegExp) =>
       [...button(name).element().querySelectorAll("[data-mark]")].map((mark) =>
         mark.getAttribute("data-mark"),
@@ -273,10 +273,13 @@ describe("SpacesBar", () => {
       thread("notes", "input", input),
     ];
     await using screen = await render(<Harness groups={groups} threads={threads} />);
-    const mark = () => button(/^Studio/).element().querySelector("[data-mark]");
+    const mark = () =>
+      button(/^Studio/)
+        .element()
+        .querySelector("[data-mark]");
     const onlyPending = async () => {
-      await userEvent.click(button(/^Opciones de la barra/));
-      await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Sólo pendientes/ }));
+      await userEvent.click(button(/^Bar options/));
+      await userEvent.click(page.getByRole("menuitemcheckbox", { name: /^Only pending/ }));
     };
     // Closed, the space speaks for its projects. Open, they speak for themselves.
     expect(mark()?.getAttribute("data-mark")).toBe("pending");
@@ -284,7 +287,7 @@ describe("SpacesBar", () => {
     expect(mark()).toBeNull();
     await onlyPending();
     await expectText("listed", "web input");
-    await userEvent.click(button(/^Sólo pendientes/));
+    await userEvent.click(button(/^Only pending/));
     await expectText("listed", "web input,api quiet,notes input");
 
     await onlyPending();
@@ -303,7 +306,7 @@ describe("SpacesBar", () => {
     const groups = [group("web"), group("api"), group("notes")];
     const edit = async () => {
       await rightClick(/^Studio/);
-      await userEvent.click(menuItem("Editar espacio…"));
+      await userEvent.click(menuItem("Edit space…"));
     };
     const logo = (root: Element) =>
       root.querySelector<HTMLImageElement>('[data-space-logo="builtin:studio"]')?.src;
@@ -311,7 +314,7 @@ describe("SpacesBar", () => {
       await using screen = await render(<Harness groups={groups} />);
       await edit();
       await userEvent.click(page.getByRole("checkbox", { name: "notes" }));
-      await userEvent.click(page.getByRole("button", { name: "Guardar" }));
+      await userEvent.click(page.getByRole("button", { name: "Save" }));
 
       const canvas = document.createElement("canvas");
       canvas.width = 6;
@@ -319,7 +322,7 @@ describe("SpacesBar", () => {
       canvas.getContext("2d")!.fillRect(0, 0, 6, 3);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
       await edit();
-      await userEvent.click(button(/^Reemplazar imagen/));
+      await userEvent.click(button(/^Replace image/));
       await userEvent.upload(
         page.getByTestId("space-logo-file-input"),
         new File([blob!], "logo.png", { type: "image/png" }),

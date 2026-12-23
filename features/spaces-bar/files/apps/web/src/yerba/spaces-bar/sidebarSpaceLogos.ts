@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-untranslated-copy -- Spanish copy is fixed for this personal workspace switcher. */
+/* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import * as Schema from "effect/Schema";
 
 import { LOCAL_SPACE_LOGOS } from "../localConfig";
@@ -145,19 +145,19 @@ export function validateSidebarSpaceLogoFile(input: {
   readonly type: string;
   readonly size: number;
 }): string | null {
-  if (input.size <= 0) return "El archivo está vacío.";
+  if (input.size <= 0) return "The file is empty.";
   if (input.size > MAX_SPACE_LOGO_FILE_BYTES) {
-    return "La imagen supera el límite de 8 MB.";
+    return "The image is over the 8 MB limit.";
   }
   const type = input.type.toLowerCase();
   if (type === "image/svg+xml" || input.name.toLowerCase().endsWith(".svg")) {
-    return "Usá una imagen raster (PNG, JPG, WebP, GIF o BMP).";
+    return "Use a raster image (PNG, JPG, WebP, GIF, BMP or AVIF).";
   }
   if (!type.startsWith("image/")) {
-    return "El archivo no es una imagen.";
+    return "The file is not an image.";
   }
   if (!RASTER_LOGO_MIME_TYPES.has(type)) {
-    return "Usá una imagen raster (PNG, JPG, WebP, GIF o BMP).";
+    return "Use a raster image (PNG, JPG, WebP, GIF, BMP or AVIF).";
   }
   return null;
 }
@@ -177,7 +177,7 @@ export async function normalizeSidebarSpaceLogoFile(file: File): Promise<string>
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error("No se pudo leer la imagen. Probá con otro archivo.");
+    throw new Error("Could not read the image. Try another file.");
   }
   try {
     if (
@@ -187,13 +187,13 @@ export async function normalizeSidebarSpaceLogoFile(file: File): Promise<string>
       bitmap.height > MAX_SPACE_LOGO_SOURCE_DIMENSION ||
       bitmap.width * bitmap.height > MAX_SPACE_LOGO_SOURCE_PIXELS
     ) {
-      throw new Error("La imagen es demasiado grande. Usá una de hasta 8192 px por lado.");
+      throw new Error("The image is too large. Use one up to 8192 px per side.");
     }
     const canvas = document.createElement("canvas");
     canvas.width = SPACE_LOGO_OUTPUT_SIZE;
     canvas.height = SPACE_LOGO_OUTPUT_SIZE;
     const context = canvas.getContext("2d");
-    if (context === null) throw new Error("No se pudo preparar la imagen.");
+    if (context === null) throw new Error("Could not prepare the image.");
     const scale = Math.min(
       SPACE_LOGO_OUTPUT_SIZE / bitmap.width,
       SPACE_LOGO_OUTPUT_SIZE / bitmap.height,
@@ -212,7 +212,7 @@ export async function normalizeSidebarSpaceLogoFile(file: File): Promise<string>
     );
     const dataUrl = canvas.toDataURL("image/png");
     if (!dataUrl.startsWith("data:image/png;base64,") || !isSafeSidebarSpaceLogoDataUrl(dataUrl)) {
-      throw new Error("La imagen es demasiado pesada. Probá con una más simple.");
+      throw new Error("The image is too heavy. Try a simpler one.");
     }
     return dataUrl;
   } finally {

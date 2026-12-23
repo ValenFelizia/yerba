@@ -32,7 +32,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 function git(args, { cwd = SOURCE, allowFailure = false } = {}) {
   const run = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
-  if (run.error) throw new Stop(`Falta git: ${run.error.message}`);
+  if (run.error) throw new Stop(`git is missing: ${run.error.message}`);
   if (run.status !== 0 && !allowFailure) throw new Stop(`git ${args[0]}: ${run.stderr.trim()}`);
   return { ok: run.status === 0, out: run.stdout, err: run.stderr };
 }
@@ -51,11 +51,11 @@ function run(name, command, args, { cwd = SOURCE, env = {} } = {}) {
       shell: WINDOWS,
       stdio: ["ignore", out, out],
     });
-    child.on("error", (error) => reject(new Stop(`No pude ejecutar ${command}: ${error.message}`)));
+    child.on("error", (error) => reject(new Stop(`Could not run ${command}: ${error.message}`)));
     child.on("close", (code) => {
       fs.closeSync(out);
       const seconds = Math.round((Date.now() - started) / 1000);
-      console.log(`    ${code === 0 ? "ok   " : "FALLÓ"} ${name} (${seconds}s)`);
+      console.log(`    ${code === 0 ? "ok    " : "FAILED"} ${name} (${seconds}s)`);
       if (code !== 0) console.log(fs.readFileSync(log, "utf8").trimEnd().split("\n").slice(-25).join("\n"));
       resolve(code === 0);
     });
@@ -76,14 +76,14 @@ function installedVersion() {
       // Try the next place.
     }
   }
-  throw new Stop("No encontré la versión instalada de T3 Code. Indicala con --version 0.1.17.");
+  throw new Stop("Could not find the installed T3 Code version. Pass it with --version 0.1.17.");
 }
 
 async function latestVersion() {
   const response = await fetch("https://api.github.com/repos/pingdotgg/t3code/releases/latest", {
     headers: process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {},
   });
-  if (!response.ok) throw new Stop(`GitHub respondió ${response.status} al buscar la última versión.`);
+  if (!response.ok) throw new Stop(`GitHub answered ${response.status} when looking up the latest version.`);
   return (await response.json()).tag_name.replace(/^v/, "");
 }
 
@@ -117,14 +117,14 @@ function loadFeatures(config) {
   const owners = new Map();
   for (const feature of all) {
     for (const file of [...feature.edits, ...feature.files]) {
-      if (owners.has(file)) throw new Stop(`${feature.name} y ${owners.get(file)} tocan ${file}.`);
+      if (owners.has(file)) throw new Stop(`${feature.name} and ${owners.get(file)} both change ${file}.`);
       owners.set(file, feature.name);
     }
   }
   if (!config.features) return all;
   return config.features.map((name) => {
     const feature = all.find((candidate) => candidate.name === name);
-    if (!feature) throw new Stop(`config.local.json pide "${name}", que no existe en features/.`);
+    if (!feature) throw new Stop(`config.local.json asks for "${name}", which is not in features/.`);
     return feature;
   });
 }
@@ -136,7 +136,7 @@ function writeLocalConfig(config) {
   for (const space of spaces) {
     if (!space.logo) continue;
     const type = types[path.extname(space.logo).toLowerCase()];
-    if (!type) throw new Stop(`El logo de ${space.name} tiene que ser SVG, PNG, WebP o JPG.`);
+    if (!type) throw new Stop(`The logo of ${space.name} must be SVG, PNG, WebP or JPG.`);
     const bytes = fs.readFileSync(path.resolve(REPO, space.logo));
     logos[space.id] = `data:${type};base64,${bytes.toString("base64")}`;
   }
@@ -164,7 +164,7 @@ function fetchTags(versions) {
   for (const tag of new Set(versions.map(tagOf))) {
     if (git(["rev-parse", "-q", "--verify", `refs/tags/${tag}`], { allowFailure: true }).ok) continue;
     if (!git(["fetch", "-q", "--depth", "1", "origin", "tag", tag], { allowFailure: true }).ok) {
-      throw new Stop(`T3 Code no publicó la versión ${tag}.`);
+      throw new Stop(`Could not download T3 Code ${tag}. Check that the release exists.`);
     }
   }
 }
@@ -175,7 +175,7 @@ function assertNoUnsavedWork() {
     .filter((line) => line && !line.endsWith(LOCAL_CONFIG) && !line.endsWith("pnpm-lock.yaml"));
   if (dirty.length > 0) {
     throw new Stop(
-      `Hay cambios sin exportar en ${SOURCE}:\n${dirty.join("\n")}\nGuardalos con "export" o descartalos con --discard.`,
+      `There are unexported changes in ${SOURCE}:\n${dirty.join("\n")}\nSave them with "export" or drop them with --discard.`,
     );
   }
 }
@@ -189,13 +189,13 @@ function resetSource(version) {
 /** Applies one feature as a commit, or leaves the source untouched and returns the reason. */
 function applyFeature(feature) {
   const taken = feature.files.find((file) => fs.existsSync(path.join(SOURCE, file)));
-  if (taken) return `T3 Code ahora trae su propio ${taken}`;
+  if (taken) return `T3 Code now ships its own ${taken}`;
   if (fs.existsSync(feature.patch)) {
     const applied = git(["apply", "--3way", "--whitespace=nowarn", feature.patch], { allowFailure: true });
     if (!applied.ok) {
       git(["reset", "-q", "--hard"]);
       git(["clean", "-fdq"]);
-      return `el parche choca: ${applied.err.trim().split("\n").at(-1)}`;
+      return `the patch conflicts: ${applied.err.trim().split("\n").at(-1)}`;
     }
   }
   if (feature.files.length > 0) {
@@ -217,7 +217,7 @@ function applyAll(version, features, config) {
   git([...COMMIT, "shared"]);
   for (const feature of features) {
     const reason = applyFeature(feature);
-    console.log(`    ${reason ? "OMITIDA" : "ok     "} ${feature.name}${reason ? `: ${reason}` : ""}`);
+    console.log(`    ${reason ? "SKIPPED" : "ok     "} ${feature.name}${reason ? `: ${reason}` : ""}`);
     if (reason) skipped.push({ name: feature.name, reason });
     else applied.push(feature);
   }
@@ -228,12 +228,12 @@ function applyAll(version, features, config) {
 async function install(version) {
   const stamp = path.join(SOURCE, ".git", "yerba-installed");
   if (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === version) return;
-  say("Instalando dependencias (sólo la primera vez por versión, tarda unos minutos)");
-  if (!(await run("install", "vp", ["i"]))) throw new Stop("Falló la instalación de dependencias.");
+  say("Installing dependencies (only the first time per version, takes a few minutes)");
+  if (!(await run("install", "vp", ["i"]))) throw new Stop("Installing dependencies failed.");
   git(["checkout", "-q", "--", "pnpm-lock.yaml"]);
   const playwright = path.join(WEB, "node_modules/playwright/cli.js");
   if (!(await run("chromium", "node", [playwright, "install", "--only-shell", "chromium"]))) {
-    throw new Stop("No pude instalar el Chromium de las pruebas.");
+    throw new Stop("Could not install Chromium for the tests.");
   }
   fs.writeFileSync(stamp, version);
 }
@@ -248,10 +248,10 @@ async function verify(features, label) {
   const unit = tests.filter((file) => !file.includes(".browser.test."));
   const checker = path.join(SOURCE, "node_modules/.bin", WINDOWS ? "effect-tsgo.cmd" : "effect-tsgo");
   const results = await Promise.all([
-    run(`tipos-${label}`, checker, ["vp", "check", "--no-fmt", ...sources]),
+    run(`types-${label}`, checker, ["vp", "check", "--no-fmt", ...sources]),
     unit.length === 0 || run(`tests-${label}`, "vp", ["test", "run", ...relative(unit), "--project", "unit"], { cwd: WEB }),
     browser.length === 0 ||
-      run(`navegador-${label}`, "vp", ["test", "run", ...relative(browser), "--project", "browser"], { cwd: WEB }),
+      run(`browser-${label}`, "vp", ["test", "run", ...relative(browser), "--project", "browser"], { cwd: WEB }),
   ]);
   return results.every(Boolean);
 }
@@ -264,7 +264,7 @@ function publish(version, applied, skipped) {
     .replace("__BUILT_VERSION__", version);
   const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
   const guarded = html.replace("<head>", '<head>\n    <script src="/yerba-guard.js"></script>');
-  if (guarded === html) throw new Stop("El index.html de T3 Code cambió y no pude agregar el guard.");
+  if (guarded === html) throw new Stop("T3 Code's index.html changed and the guard could not be added.");
   fs.writeFileSync(path.join(dist, "yerba-guard.js"), guard);
   const report = { version, features: applied.map((feature) => feature.name), skipped };
   fs.writeFileSync(path.join(dist, "yerba.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -288,40 +288,40 @@ async function build(options) {
   if (!options.discard) assertNoUnsavedWork();
   let { applied, skipped } = applyAll(version, wanted, config);
   if (options.command === "check") return finish(skipped, options, applied);
-  if (applied.length === 0) throw new Stop("Ninguna feature se pudo aplicar.");
+  if (applied.length === 0) throw new Stop("No feature could be applied.");
   await install(version);
 
-  say("Verificando");
-  if (!(await verify(applied, "todo"))) {
-    say("Algo falló. Busco qué feature es para dejarla afuera");
+  say("Verifying");
+  if (!(await verify(applied, "all"))) {
+    say("Something failed. Looking for the feature to leave out");
     const healthy = [];
     for (const feature of applied) {
       if (await verify([feature], feature.name)) healthy.push(feature);
-      else skipped.push({ name: feature.name, reason: "fallaron sus pruebas o sus tipos" });
+      else skipped.push({ name: feature.name, reason: "its tests or types failed" });
     }
-    if (healthy.length === applied.length) throw new Stop("Las features fallan juntas, pero no por separado.");
-    if (healthy.length === 0) throw new Stop("Ninguna feature pasó la verificación.");
+    if (healthy.length === applied.length) throw new Stop("The features fail together but not on their own.");
+    if (healthy.length === 0) throw new Stop("No feature passed verification.");
     const again = applyAll(version, healthy, config);
     skipped.push(...again.skipped);
     applied = again.applied;
-    if (!(await verify(applied, "resto"))) throw new Stop("El resto de las features tampoco pasó.");
+    if (!(await verify(applied, "rest"))) throw new Stop("The remaining features failed too.");
   }
 
-  say("Compilando");
+  say("Compiling");
   if (!(await run("build", "vp", ["build"], { cwd: WEB, env: { APP_VERSION: version } }))) {
-    throw new Stop("Falló la compilación.");
+    throw new Stop("The build failed.");
   }
   if (options.publish) {
     publish(version, applied, skipped);
-    say(`Listo: ${OUTPUT}`);
-    console.log("    La primera vez, o si T3 volvió al frontend oficial: View > Use Custom Frontend… y pegá esa ruta.");
+    say(`Done: ${OUTPUT}`);
+    console.log("    The first time, or if T3 Code went back to the official frontend: View > Use Custom Frontend… and paste that path.");
   }
   finish(skipped, options, applied);
 }
 
 function finish(skipped, options, applied) {
-  say(`Activas: ${applied.map((feature) => feature.name).join(", ") || "ninguna"}`);
-  for (const { name, reason } of skipped) console.log(`    Omitida ${name}: ${reason}`);
+  say(`Active: ${applied.map((feature) => feature.name).join(", ") || "none"}`);
+  for (const { name, reason } of skipped) console.log(`    Skipped ${name}: ${reason}`);
   if (skipped.length > 0 && options.strict) process.exitCode = 1;
 }
 
@@ -334,12 +334,12 @@ function exportFeatures() {
     const own = `apps/web/src/yerba/${feature.name}`;
     const files = new Set([...feature.files, ...listFiles(path.join(SOURCE, own)).map((file) => `${own}/${file}`)]);
     if (![...files].some((file) => fs.existsSync(path.join(SOURCE, file))) && files.size > 0) {
-      console.log(`    ${feature.name}: no está aplicada, no la toco`);
+      console.log(`    ${feature.name}: not applied, left as is`);
       continue;
     }
     const patch = git(["diff", "--full-index", "--binary", tagOf(base), "--", ...feature.edits]).out;
     if (files.size === 0 && patch === "") {
-      console.log(`    ${feature.name}: no está aplicada, no la toco`);
+      console.log(`    ${feature.name}: not applied, left as is`);
       continue;
     }
     for (const file of files) {
@@ -357,7 +357,7 @@ function exportFeatures() {
     // Exported work is safe, so commit it: a build only refuses to discard what is still dirty.
     for (const file of [...files, ...feature.edits]) git(["add", "-A", "--", file], { allowFailure: true });
     git([...COMMIT, feature.name], { allowFailure: true });
-    console.log(`    ${feature.name}: exportada sobre ${base}`);
+    console.log(`    ${feature.name}: exported on ${base}`);
   }
 }
 
@@ -365,24 +365,24 @@ function pull() {
   if (!git(["remote", "get-url", "origin"], { cwd: REPO, allowFailure: true }).ok) return;
   const before = git(["rev-parse", "HEAD"], { cwd: REPO }).out.trim();
   if (!git(["pull", "-q", "--ff-only"], { cwd: REPO, allowFailure: true }).ok) {
-    console.log("    No pude bajar cambios del repo. Sigo con lo que hay en esta máquina.");
+    console.log("    Could not pull this repo. Continuing with what is on this machine.");
     return;
   }
   const news = git(["log", "--format=    %an: %s", `${before}..HEAD`], { cwd: REPO }).out;
-  if (news) console.log(`Cambios nuevos:\n${news}`);
+  if (news) console.log(`New changes:\n${news}`);
 }
 
-const HELP = `node yerba.mjs <comando>
+const HELP = `node yerba.mjs <command>
 
-  update   baja los cambios de este repo y hace build
-  build    aplica las features a tu versión de T3 Code, prueba, compila y publica
-  check    sólo comprueba si las features se aplican
-  export   guarda en features/ lo que editaste en ${SOURCE}
+  update   pulls this repo, then builds
+  build    applies the features to your T3 Code version, tests, compiles and publishes
+  check    only checks that the features apply
+  export   saves to features/ what you edited in ${SOURCE}
 
-  --version <x.y.z|latest>   por defecto, la versión instalada
-  --no-publish               compila sin actualizar el frontend en uso
-  --strict                   termina con error si se omitió alguna feature
-  --discard                  descarta cambios sin exportar
+  --version <x.y.z|latest>   defaults to the installed version
+  --no-publish               compiles without replacing the frontend in use
+  --strict                   exits with an error if a feature was skipped
+  --discard                  drops unexported changes
 `;
 
 async function main() {
@@ -403,6 +403,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(`\nERROR: ${error instanceof Stop ? error.message : error.stack}`);
-  console.error("No cambié el frontend en uso. T3 Code oficial sigue disponible en View > Restore Bundled Frontend.");
+  console.error("The frontend in use was not changed. Official T3 Code is still at View > Restore Bundled Frontend.");
   process.exitCode = 1;
 });

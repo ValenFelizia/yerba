@@ -276,19 +276,19 @@ describe("sidebar spaces", () => {
 
   it("validates saved space names", () => {
     const spaces = [{ id: "one", name: "Clientes", projectKeys: ["channel"] }];
-    expect(sidebarSpaceNameError({ name: "   ", spaces })).toBe("Escribí un nombre.");
+    expect(sidebarSpaceNameError({ name: "   ", spaces })).toBe("Enter a name.");
     expect(sidebarSpaceNameError({ name: "clientes", spaces })).toBe(
-      "Ya existe un espacio con ese nombre.",
+      "A space with that name already exists.",
     );
     expect(sidebarSpaceNameError({ name: "Clientes", spaces, editingId: "one" })).toBeNull();
-    expect(sidebarSpaceNameError({ name: "Todos", spaces })).toBe("Ese nombre está reservado.");
-    expect(sidebarSpaceNameError({ name: "Channel", spaces })).toBe("Ese nombre está reservado.");
+    expect(sidebarSpaceNameError({ name: "All projects", spaces })).toBe("That name is reserved.");
+    expect(sidebarSpaceNameError({ name: "Channel", spaces })).toBe("That name is reserved.");
     expect(
       sidebarSpaceNameError({
         name: "x".repeat(SIDEBAR_SPACE_NAME_MAX_LENGTH + 1),
         spaces,
       }),
-    ).toBe(`Usá hasta ${SIDEBAR_SPACE_NAME_MAX_LENGTH} caracteres.`);
+    ).toBe(`Use up to ${SIDEBAR_SPACE_NAME_MAX_LENGTH} characters.`);
     expect(sidebarSpaceNameError({ name: "Nuevo espacio", spaces })).toBeNull();
   });
 });

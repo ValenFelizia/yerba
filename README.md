@@ -1,20 +1,24 @@
 # yerba
 
-Mejoras para el frontend de escritorio de T3 Code, mantenidas por [ValenFelizia](https://github.com/ValenFelizia) e [iledesma08](https://github.com/iledesma08).
+Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop frontend, applied on top of the official release instead of maintained as a fork. By [ValenFelizia](https://github.com/ValenFelizia) and [iledesma08](https://github.com/iledesma08).
 
-> **Proyecto no oficial.** No está afiliado, respaldado ni mantenido por T3 Tools, Inc. T3 Code es de T3 Tools, Inc. y su código está en [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+> **Unofficial project.** Not affiliated with, endorsed by or maintained by T3 Tools, Inc. T3 Code belongs to T3 Tools, Inc.
 
-Acá no hay un fork. Cada mejora es una carpeta en `features/` que se aplica sobre la versión oficial que tengas instalada. El resultado se usa con **View → Use Custom Frontend…**, sin tocar la app ni el servidor.
+![T3 Code with all three yerba features active](docs/overview.png)
 
-| Feature | Qué hace |
+## Features
+
+| Feature | What it does |
 | --- | --- |
-| `spaces-bar` | Espacios o proyectos en una sola fila, con una marca cada uno: ● te necesita, ✓ terminó, ○ está trabajando. Se arrastra para desplazarla. Con click derecho se oculta o se mueve de espacio. La lista completa (`⌄`) tiene buscador, orden y lo oculto. |
-| `open-in-repo` | Abre el repositorio del proyecto en GitHub, GitLab u otro host desde los detalles del hilo. |
-| `compact-status` | Muestra el estado del hilo como icono junto al título. |
+| [`spaces-bar`](features/spaces-bar/README.md) | Groups projects into spaces, in one row above the thread list, with a mark on each one that needs you, has finished or is working. A searchable list has everything, including what you hide. |
+| [`open-in-repo`](features/open-in-repo/README.md) | Opens the project's repository on GitHub, GitLab or another host from the thread details. |
+| [`compact-status`](features/compact-status/README.md) | Shows each thread's status as an icon next to its title, so the time stays visible. |
 
-## Instalar
+Each feature has its own README with screenshots.
 
-Necesitás git, Node 24 o posterior y [Vite+](https://viteplus.dev) (`vp`).
+## Install
+
+You need git, Node 24 or later, [Vite+](https://viteplus.dev) (`vp`) and the T3 Code desktop app.
 
 ```sh
 git clone https://github.com/ValenFelizia/yerba.git
@@ -22,45 +26,101 @@ cd yerba
 node yerba.mjs build
 ```
 
-La primera vez baja T3 Code e instala dependencias, y tarda unos minutos. Al terminar muestra una ruta. En T3 Code abrí **View → Use Custom Frontend…**, pegala y elegí **Trust and Use**.
+The first build downloads T3 Code's source and its dependencies, so it takes a few minutes. When it finishes, it prints a folder path. In T3 Code, open **View → Use Custom Frontend…**, paste that path and choose **Trust and Use**.
 
-## Actualizar
+## Update
 
 ```sh
 node yerba.mjs update
 ```
 
-Baja los cambios de este repo y vuelve a compilar para tu versión de T3 Code. En Windows también podés hacer doble clic en `yerba.cmd`. La carpeta de salida es siempre la misma, así que la ventana de T3 Code se recarga sola al terminar. Guardá antes lo que no hayas enviado.
+This pulls the latest changes from this repo and rebuilds for your installed version of T3 Code. On Windows you can double-click `yerba.cmd` instead.
 
-## Si algo se rompe
+The output folder never changes, so an open T3 Code window reloads by itself when the build finishes. Send or save anything you are typing first.
 
-T3 Code oficial tiene prioridad.
+## Configure
 
-- **T3 Code se actualizó.** El frontend compilado para otra versión lo detecta al abrir y vuelve solo al oficial. Corré `update` y elegí la carpeta de nuevo.
-- **Una feature choca o no pasa sus pruebas.** Se omite esa y el resto se compila. El motivo aparece al final.
-- **Falla la compilación.** No se publica nada y seguís con lo que tenías.
-- **Querés volver a mano.** Usá **View → Restore Bundled Frontend**.
+Configuration is optional. Copy `config.example.json` to `config.local.json`, edit it and build again:
 
-## Configurar
+```json
+{
+  "features": ["spaces-bar", "open-in-repo", "compact-status"],
+  "spaces": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "projects": ["web", "api"],
+      "logo": "local/studio.svg"
+    }
+  ]
+}
+```
 
-Copiá `config.example.json` como `config.local.json`. Ese archivo y la carpeta `local/` no se suben a Git, así que ahí van los nombres de tus proyectos y tus logos.
+- **`features`**: which features to include. Leave it out to include all of them.
+- **`spaces`**: the spaces that `spaces-bar` starts with. See [its README](features/spaces-bar/README.md#define-spaces-in-the-config) for each field.
 
-- `features`: cuáles activar. Sin esta clave se activan todas.
-- `spaces`: tus espacios iniciales. `projects` lleva el título o la carpeta exacta de cada proyecto. También podés crearlos desde la app.
+Git ignores `config.local.json` and the `local/` folder, so your project names and logos stay on your machine.
 
-Lo que ocultás, el orden y la vista elegida quedan guardados en la app, en esa computadora. Las copias en worktrees arrancan ocultas.
+## If something breaks
 
-## Cambiar una feature
+yerba only builds a frontend. It doesn't modify the T3 Code app or its server, and you can go back at any time with **View → Restore Bundled Frontend**.
 
-1. `node yerba.mjs check` deja el código de T3 Code con las features aplicadas en `~/.t3/yerba/source`.
-2. Editá ahí.
-3. `node yerba.mjs export` guarda los cambios en `features/`.
-4. `node yerba.mjs build` prueba y compila.
+| What happened | What yerba does | What you do |
+| --- | --- | --- |
+| T3 Code updated itself | Notices on startup that the frontend was built for another version and returns to the official one | Run `update`, then choose the folder again |
+| A feature conflicts or fails its checks | Leaves that feature out, builds the rest and prints the reason at the end | Nothing, or fix the feature |
+| The build fails | Publishes nothing, so you keep the frontend you had | Read the error it prints |
 
-Para sumar una feature, creá `features/<nombre>/feature.json` con la misma forma que las demás. El código nuevo va en `files/apps/web/src/yerba/<nombre>/`. En `edits` van los archivos de T3 Code que necesitás modificar, con la menor cantidad de líneas posible. Dos features no pueden editar el mismo archivo.
+## Commands
 
-Sólo sirven cambios de `apps/web`. Lo que necesite tocar el servidor queda afuera, porque la app oficial usa el suyo.
+| Command | What it does |
+| --- | --- |
+| `node yerba.mjs update` | Pulls this repo, then runs `build` |
+| `node yerba.mjs build` | Applies the features, tests, compiles and publishes to the output folder |
+| `node yerba.mjs check` | Only checks that the features apply |
+| `node yerba.mjs export` | Saves your edits to the T3 Code source back into `features/` |
 
-## Licencia
+`update`, `build` and `check` accept these options:
 
-MIT. Incluye código derivado de T3 Code, también MIT. Ver [LICENSE](LICENSE).
+| Option | Effect |
+| --- | --- |
+| `--version <x.y.z\|latest>` | Targets that T3 Code release instead of the installed one |
+| `--no-publish` | Compiles without replacing the frontend in use |
+| `--strict` | Exits with an error if any feature was left out |
+| `--discard` | Throws away source edits you haven't exported |
+
+Everything yerba generates lives in `~/.t3/yerba`: `source/` is the T3 Code checkout, `current/` the published frontend and `logs/` the output of each step. Set `YERBA_HOME` to use another folder.
+
+## Develop
+
+### Change a feature
+
+1. Run `node yerba.mjs check` to get T3 Code's source, with the features applied, in `~/.t3/yerba/source`.
+2. Edit the code there.
+3. Run `node yerba.mjs export` to save your changes into `features/`.
+4. Run `node yerba.mjs build` to test and compile them.
+
+Export before you run `check` or `build` again. Both start from a clean checkout, and they stop if they find unexported work.
+
+### Add a feature
+
+```text
+features/<name>/
+├── README.md         what it does, with screenshots
+├── feature.json      description, authors, base release and edited files
+├── upstream.patch    changes to existing T3 Code files, written by export
+├── files/            new files, at the path they take in T3 Code
+└── screenshots/
+```
+
+1. Create `features/<name>/feature.json` in the same shape as the existing ones.
+2. Put new code in `files/apps/web/src/yerba/<name>/`.
+3. List in `edits` the T3 Code files you need to change, and change as few lines as you can. Smaller patches survive more T3 Code releases.
+
+Two features can't edit the same file. Only changes to `apps/web` work, because the desktop app keeps using its own server.
+
+A [daily check](.github/workflows/check.yml) builds every feature against the latest T3 Code release and fails when one stops working.
+
+## License
+
+MIT. Includes code derived from T3 Code, also MIT. See [LICENSE](LICENSE).

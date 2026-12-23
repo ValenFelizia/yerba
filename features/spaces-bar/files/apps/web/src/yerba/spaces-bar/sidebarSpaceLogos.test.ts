@@ -127,7 +127,7 @@ describe("sidebar space logos", () => {
       validateSidebarSpaceLogoFile({ name: "logo.svg", type: "image/svg+xml", size: 100 }),
     ).toContain("raster");
     expect(validateSidebarSpaceLogoFile({ name: "notes.txt", type: "text/plain", size: 100 })).toBe(
-      "El archivo no es una imagen.",
+      "The file is not an image.",
     );
     expect(
       validateSidebarSpaceLogoFile({
@@ -137,13 +137,13 @@ describe("sidebar space logos", () => {
       }),
     ).toContain("8 MB");
     expect(validateSidebarSpaceLogoFile({ name: "empty.png", type: "image/png", size: 0 })).toBe(
-      "El archivo está vacío.",
+      "The file is empty.",
     );
     expect(
       validateSidebarSpaceLogoFile({ name: "logo.png", type: "image/png", size: 100 }),
     ).toBeNull();
     await expect(
       normalizeSidebarSpaceLogoFile(new File(["not an image"], "fake.png", { type: "image/png" })),
-    ).rejects.toThrow("No se pudo leer la imagen");
+    ).rejects.toThrow("Could not read the image");
   });
 });

@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-untranslated-copy -- Spanish copy is fixed for this personal workspace switcher. */
+/* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { EllipsisIcon, FolderIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";
@@ -149,7 +149,7 @@ function usePersisted<T, E>(
     toastManager.add({
       type: "error",
       title: errorTitle,
-      description: "El almacenamiento local no está disponible o está lleno.",
+      description: "Local storage is unavailable or full.",
     });
     return false;
   };
@@ -322,25 +322,25 @@ export function SpacesBar({
     SIDEBAR_SPACES_STORAGE_KEY,
     EMPTY_SAVED_SPACES,
     SavedSidebarSpacesSchema,
-    "No se pudo guardar el espacio",
+    "Could not save the space",
   );
   const [builtinOverrides, persistBuiltinOverrides] = usePersisted(
     SIDEBAR_SPACE_OVERRIDES_STORAGE_KEY,
     EMPTY_BUILTIN_OVERRIDES,
     BuiltinSidebarSpaceOverridesSchema,
-    "No se pudo guardar el espacio",
+    "Could not save the space",
   );
   const [logoRecords, persistLogoRecords] = usePersisted(
     SIDEBAR_SPACE_LOGOS_STORAGE_KEY,
     EMPTY_LOGO_RECORDS,
     SidebarSpaceLogoRecordsSchema,
-    "No se pudo guardar el logo",
+    "Could not save the logo",
   );
   const [layout, persistLayout] = usePersisted(
     BAR_LAYOUT_STORAGE_KEY,
     EMPTY_BAR_LAYOUT,
     BarLayoutSchema,
-    "No se pudo guardar la barra",
+    "Could not save the bar",
   );
   const [dialog, setDialog] = useState<SpaceDialogState | null>(null);
   const inputId = useId();
@@ -388,18 +388,18 @@ export function SpacesBar({
 
   const dialogTitle =
     dialog?.kind === "save"
-      ? "Guardar espacio"
+      ? "Save space"
       : dialog?.kind === "rename"
-        ? "Renombrar espacio"
-        : "Editar espacio";
+        ? "Rename space"
+        : "Edit space";
   const dialogDescription =
     dialog?.kind === "save"
-      ? "Guardá la selección actual del filtro de proyectos con un nombre."
+      ? "Save the current project selection under a name."
       : dialog?.kind === "rename"
-        ? "Cambiá el nombre visible de este espacio."
-        : `Imagen y proyectos de "${editingSpace?.name ?? ""}".`;
+        ? "Change the name shown for this space."
+        : `Image and projects of "${editingSpace?.name ?? ""}".`;
   const dialogSubmitLabel =
-    dialog?.kind === "save" ? "Guardar" : dialog?.kind === "rename" ? "Renombrar" : "Guardar";
+    dialog?.kind === "save" ? "Save" : dialog?.kind === "rename" ? "Rename" : "Save";
   const dialogSubmitDisabled =
     dialog?.kind === "membership" ? !membershipHasAvailable : dialogNameError !== null;
 
@@ -425,14 +425,14 @@ export function SpacesBar({
       }
       toastManager.add({
         type: "success",
-        title: "Logo actualizado",
-        description: space ? `Se guardó la imagen para "${space.name}".` : undefined,
+        title: "Logo updated",
+        description: space ? `Saved the image for "${space.name}".` : undefined,
       });
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "No se pudo usar la imagen",
-        description: error instanceof Error ? error.message : "El archivo no es una imagen válida.",
+        title: "Could not use the image",
+        description: error instanceof Error ? error.message : "The file is not a valid image.",
       });
     }
   }
@@ -441,8 +441,8 @@ export function SpacesBar({
     if (!persistLogoRecords((current) => removeSidebarSpaceLogo(current, space.id))) return;
     toastManager.add({
       type: "success",
-      title: `Logo de "${space.name}" quitado`,
-      description: "Se muestra el icono de respaldo.",
+      title: `Removed the logo of "${space.name}"`,
+      description: "It shows its fallback icon.",
     });
   }
 
@@ -450,10 +450,10 @@ export function SpacesBar({
     if (!persistLogoRecords((current) => restoreSidebarSpaceDefaultLogo(current, space.id))) return;
     toastManager.add({
       type: "success",
-      title: "Logo restablecido",
+      title: "Logo reset",
       description: DEFAULT_SIDEBAR_SPACE_LOGOS[space.id]
-        ? `"${space.name}" volvió a usar su logo predeterminado.`
-        : `"${space.name}" volvió a usar su icono de respaldo.`,
+        ? `"${space.name}" is back to its default logo.`
+        : `"${space.name}" is back to its fallback icon.`,
     });
   }
 
@@ -465,11 +465,11 @@ export function SpacesBar({
     if (!space.isAvailable) {
       toastManager.add({
         type: "warning",
-        title: `No hay proyectos disponibles para ${space.name}`,
+        title: `No projects available for ${space.name}`,
         description:
           space.kind === "builtin"
-            ? `Agregá un proyecto llamado ${space.missingProjectNames.join(" o ")} para poder usar este espacio.`
-            : "Los proyectos guardados en este espacio ya no están disponibles. Editalo desde el menú de espacios.",
+            ? `Add a project named ${space.missingProjectNames.join(" or ")} to use this space.`
+            : "The projects saved in this space are no longer available. Edit it from the full list.",
       });
       return;
     }
@@ -482,8 +482,8 @@ export function SpacesBar({
     if (!canSaveCurrentScope) {
       toastManager.add({
         type: "info",
-        title: "No hay una selección para guardar",
-        description: "Elegí uno o más proyectos en el filtro de proyectos y volvé a intentar.",
+        title: "No selection to save",
+        description: "Choose one or more projects and try again.",
       });
       return;
     }
@@ -560,8 +560,8 @@ export function SpacesBar({
     }
     toastManager.add({
       type: "success",
-      title: `Espacio "${space.name}" restablecido`,
-      description: "Volvió a usar sus proyectos iniciales.",
+      title: `Reset "${space.name}"`,
+      description: "It is back to its original projects.",
     });
   }
 
@@ -570,8 +570,8 @@ export function SpacesBar({
     persistLogoRecords((current) => current.filter((record) => record.id !== space.id));
     toastManager.add({
       type: "success",
-      title: `Espacio "${space.name}" eliminado`,
-      description: "La selección actual de proyectos no cambió.",
+      title: `Deleted "${space.name}"`,
+      description: "The current project selection did not change.",
     });
   }
 
@@ -591,8 +591,8 @@ export function SpacesBar({
       setDialog(null);
       toastManager.add({
         type: "success",
-        title: `Espacio "${created.name}" guardado`,
-        description: "Quedó disponible en la barra de espacios de este dispositivo.",
+        title: `Saved "${created.name}"`,
+        description: "It is now in the spaces bar on this device.",
       });
       return;
     }
@@ -607,8 +607,8 @@ export function SpacesBar({
         setDialog(null);
         toastManager.add({
           type: "warning",
-          title: "Ese espacio ya no existe",
-          description: "No se guardó el nuevo nombre.",
+          title: "That space no longer exists",
+          description: "The new name was not saved.",
         });
         return;
       }
@@ -623,7 +623,7 @@ export function SpacesBar({
       setDialog(null);
       toastManager.add({
         type: "success",
-        title: `Espacio renombrado a "${name}"`,
+        title: `Renamed the space to "${name}"`,
       });
       return;
     }
@@ -643,7 +643,7 @@ export function SpacesBar({
       setDialog(null);
       toastManager.add({
         type: "success",
-        title: "Proyectos del espacio actualizados",
+        title: "Space projects updated",
       });
       return;
     }
@@ -651,8 +651,8 @@ export function SpacesBar({
       setDialog(null);
       toastManager.add({
         type: "warning",
-        title: "Ese espacio ya no existe",
-        description: "No se guardaron los proyectos elegidos.",
+        title: "That space no longer exists",
+        description: "The chosen projects were not saved.",
       });
       return;
     }
@@ -668,7 +668,7 @@ export function SpacesBar({
     setDialog(null);
     toastManager.add({
       type: "success",
-      title: "Proyectos del espacio actualizados",
+      title: "Space projects updated",
     });
   }
 
@@ -717,7 +717,7 @@ export function SpacesBar({
       const action = await readLocalApi()?.contextMenu.show(items, position, source);
       if (action) run(action);
     } catch {
-      toastManager.add({ type: "error", title: "No se pudo abrir el menú" });
+      toastManager.add({ type: "error", title: "Could not open the menu" });
     }
   }
 
@@ -726,18 +726,18 @@ export function SpacesBar({
     const hidden = isProjectHidden(layout, group);
     const inSpace = bar.spaces.some((space) => space.keys.includes(key));
     const items: ContextMenuItem[] = [
-      { id: "visibility", label: hidden ? "Mostrar en la barra" : "Ocultar de la barra" },
+      { id: "visibility", label: hidden ? "Show in the bar" : "Hide from the bar" },
       {
         id: "move",
-        label: "Mover a espacio",
+        label: "Move to space",
         children: [
           ...bar.spaces.map((space) => ({
             id: `space:${space.id}`,
             label: space.name,
             checked: space.keys.includes(key),
           })),
-          { id: "none", label: "Sin espacio", checked: !inSpace, separatorBefore: true },
-          { id: "new", label: "Espacio nuevo…" },
+          { id: "none", label: "No space", checked: !inSpace, separatorBefore: true },
+          { id: "new", label: "New space…" },
         ],
       },
       { id: "settings", label: gt`Project settings`, icon: "settings", separatorBefore: true },
@@ -755,13 +755,13 @@ export function SpacesBar({
   function openSpaceMenu(event: ReactMouseEvent, space: ResolvedSidebarSpace) {
     const hidden = isSpaceHidden(layout, space);
     const items: ContextMenuItem[] = [
-      { id: "visibility", label: hidden ? "Mostrar en la barra" : "Ocultar de la barra" },
-      { id: "edit", label: "Editar espacio…" },
-      ...(space.kind === "saved" ? [{ id: "rename", label: "Renombrar…" }] : []),
+      { id: "visibility", label: hidden ? "Show in the bar" : "Hide from the bar" },
+      { id: "edit", label: "Edit space…" },
+      ...(space.kind === "saved" ? [{ id: "rename", label: "Rename…" }] : []),
       ...(space.kind === "saved"
-        ? [{ id: "delete", label: "Eliminar espacio", destructive: true, separatorBefore: true }]
+        ? [{ id: "delete", label: "Delete space", destructive: true, separatorBefore: true }]
         : space.isOverridden
-          ? [{ id: "reset", label: "Restablecer espacio", separatorBefore: true }]
+          ? [{ id: "reset", label: "Reset space", separatorBefore: true }]
           : []),
     ];
     void openMenu(event, items, (action) => {
@@ -793,7 +793,7 @@ export function SpacesBar({
         showName={visiting && !open}
         // Its projects show their own marks beside it, so a total would only repeat them.
         mark={selected || open ? null : topMark(entriesOf(entries, groups))}
-        hint={space.isAvailable ? null : "Sin proyectos disponibles"}
+        hint={space.isAvailable ? null : "No projects available"}
         onClick={() => {
           if (selected) onSetProjectScopeKeys([]);
           else selectSpace(space);
@@ -932,17 +932,14 @@ export function SpacesBar({
                     <SidebarMenuButton
                       type="button"
                       size="icon"
-                      aria-label="Opciones de la barra"
+                      aria-label="Bar options"
                       className="relative size-7 shrink-0"
                     />
                   }
                 />
               }
               label={
-                <TooltipLabel
-                  title="Opciones de la barra"
-                  description="Cambiar la vista, filtrar y agregar."
-                />
+                <TooltipLabel title="Bar options" description="Change the view, filter and add." />
               }
               side="bottom"
             >
@@ -955,14 +952,14 @@ export function SpacesBar({
                 disabled={pendingCount === 0}
                 onCheckedChange={togglePendingOnly}
               >
-                <MenuItemLabel>Sólo pendientes</MenuItemLabel>
+                <MenuItemLabel>Only pending</MenuItemLabel>
                 <MenuItemDetail>{pendingCount}</MenuItemDetail>
               </MenuCheckboxItem>
               <MenuSeparator />
               {bar.spaces.length > 0 ? (
                 <>
                   <MenuGroup>
-                    <MenuGroupLabel>Ver en la barra</MenuGroupLabel>
+                    <MenuGroupLabel>View</MenuGroupLabel>
                     <MenuRadioGroup
                       value={bar.view}
                       onValueChange={(view: BarView) =>
@@ -970,10 +967,10 @@ export function SpacesBar({
                       }
                     >
                       <MenuRadioItem value="spaces" closeOnClick>
-                        Espacios
+                        Spaces
                       </MenuRadioItem>
                       <MenuRadioItem value="projects" closeOnClick>
-                        Proyectos
+                        Projects
                       </MenuRadioItem>
                     </MenuRadioGroup>
                   </MenuGroup>
@@ -987,7 +984,7 @@ export function SpacesBar({
                 </MenuItem>
                 <MenuItem onClick={openSaveDialog}>
                   <LayersIcon aria-hidden />
-                  <MenuItemLabel>Guardar selección como espacio…</MenuItemLabel>
+                  <MenuItemLabel>Save selection as space…</MenuItemLabel>
                 </MenuItem>
               </MenuGroup>
             </MenuPopup>
@@ -1001,9 +998,9 @@ export function SpacesBar({
           className="mt-0.5 flex h-6 w-fit cursor-pointer items-center gap-1.5 rounded-md bg-sidebar-row-hover px-2 text-xs text-sidebar-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <StatusGlyph mark="pending" />
-          Sólo pendientes
+          Only pending
           <XIcon className="size-3 text-sidebar-muted-foreground" aria-hidden />
-          <span className="sr-only">: quitar filtro</span>
+          <span className="sr-only">: remove filter</span>
         </button>
       ) : null}
       <Dialog
@@ -1021,14 +1018,14 @@ export function SpacesBar({
             <DialogPanel>
               {dialog?.kind === "save" ? (
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor={inputId}>Nombre del espacio</Label>
+                  <Label htmlFor={inputId}>Space name</Label>
                   <Input
                     id={inputId}
                     dir="auto"
                     autoFocus
                     value={dialog.name}
                     maxLength={SIDEBAR_SPACE_NAME_MAX_LENGTH}
-                    placeholder="Mi espacio"
+                    placeholder="My space"
                     aria-invalid={Boolean(dialog.name && dialogNameError)}
                     aria-describedby={dialogNameError && dialog.name ? errorId : undefined}
                     onChange={(event) =>
@@ -1045,26 +1042,26 @@ export function SpacesBar({
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
-                    Proyectos incluidos:{" "}
+                    Included projects:{" "}
                     {dialog.projectKeys
                       .map(
                         (key) => scopeGroups.find((group) => group.projectKey === key)?.displayName,
                       )
                       .filter((name): name is string => name !== undefined)
-                      .join(", ") || `${dialog.projectKeys.length} proyecto(s)`}
+                      .join(", ") || `${dialog.projectKeys.length} project(s)`}
                   </p>
                 </div>
               ) : null}
               {dialog?.kind === "rename" ? (
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor={inputId}>Nombre del espacio</Label>
+                  <Label htmlFor={inputId}>Space name</Label>
                   <Input
                     id={inputId}
                     dir="auto"
                     autoFocus
                     value={dialog.name}
                     maxLength={SIDEBAR_SPACE_NAME_MAX_LENGTH}
-                    placeholder="Mi espacio"
+                    placeholder="My space"
                     aria-invalid={Boolean(dialog.name && dialogNameError)}
                     aria-describedby={dialogNameError && dialog.name ? errorId : undefined}
                     onChange={(event) =>
@@ -1094,7 +1091,7 @@ export function SpacesBar({
                         variant="outline"
                         onClick={() => requestLogoUpload(imageSpace)}
                       >
-                        {imageLogo.source === "none" ? "Elegir imagen…" : "Reemplazar imagen…"}
+                        {imageLogo.source === "none" ? "Choose image…" : "Replace image…"}
                       </Button>
                       {imageLogo.canRemove ? (
                         <Button
@@ -1103,7 +1100,7 @@ export function SpacesBar({
                           variant="ghost"
                           onClick={() => removeLogo(imageSpace)}
                         >
-                          Quitar
+                          Remove
                         </Button>
                       ) : null}
                       {imageLogo.canRestore ? (
@@ -1113,13 +1110,13 @@ export function SpacesBar({
                           variant="ghost"
                           onClick={() => restoreLogo(imageSpace)}
                         >
-                          Restablecer
+                          Reset
                         </Button>
                       ) : null}
                     </div>
                   ) : null}
                   <div className="flex items-center justify-between gap-2">
-                    <Label id={membershipLabelId}>Proyectos</Label>
+                    <Label id={membershipLabelId}>Projects</Label>
                     <Button
                       type="button"
                       size="xs"
@@ -1133,7 +1130,7 @@ export function SpacesBar({
                         )
                       }
                     >
-                      Usar selección actual
+                      Use current selection
                     </Button>
                   </div>
                   <ul
@@ -1170,22 +1167,21 @@ export function SpacesBar({
                     })}
                     {scopeGroups.length === 0 ? (
                       <li className="px-1.5 py-2 text-xs text-muted-foreground">
-                        No hay proyectos disponibles.
+                        No projects available.
                       </li>
                     ) : null}
                   </ul>
                   {membershipStaleCount > 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Hay {membershipStaleCount}{" "}
+                      {membershipStaleCount}{" "}
                       {membershipStaleCount === 1
-                        ? "proyecto guardado que no está disponible"
-                        : "proyectos guardados que no están disponibles"}{" "}
-                      ahora. Se conservarán al guardar.
+                        ? "saved project is unavailable right now. It stays in the space when you save."
+                        : "saved projects are unavailable right now. They stay in the space when you save."}
                     </p>
                   ) : null}
                   {!membershipHasAvailable ? (
                     <p id={errorId} className="text-sm text-destructive-foreground">
-                      Elegí al menos un proyecto disponible.
+                      Choose at least one available project.
                     </p>
                   ) : null}
                 </div>
@@ -1193,7 +1189,7 @@ export function SpacesBar({
             </DialogPanel>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialog(null)}>
-                Cancelar
+                Cancel
               </Button>
               <Button type="submit" disabled={dialogSubmitDisabled}>
                 {dialogSubmitLabel}

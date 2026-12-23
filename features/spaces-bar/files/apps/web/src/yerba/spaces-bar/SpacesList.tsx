@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-untranslated-copy -- Spanish copy is fixed for this personal workspace switcher. */
+/* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import {
   closestCenter,
   DndContext,
@@ -61,9 +61,9 @@ interface Row {
 }
 
 const MARK_LABELS: Record<StatusMark, string> = {
-  pending: "te necesita",
-  done: "terminó",
-  working: "trabajando",
+  pending: "needs you",
+  done: "finished",
+  working: "working",
 };
 
 const searchable = (text: string) =>
@@ -80,14 +80,14 @@ export function SpacesList(props: SpacesListProps & { readonly mark: StatusMark 
     <Popover open={open} onOpenChange={setOpen}>
       <SharedTooltipTrigger
         side="bottom"
-        label={mark ? "Lista completa. Algo fuera de la barra te necesita." : "Lista completa"}
+        label={mark ? "All spaces and projects. Something outside the bar needs you." : "Full list"}
         render={
           <PopoverTrigger
             render={
               <SidebarMenuButton
                 type="button"
                 size="icon"
-                aria-label={mark ? "Lista completa, con pendientes" : "Lista completa"}
+                aria-label={mark ? "Full list, with pending" : "Full list"}
                 className="relative size-7 shrink-0"
               />
             }
@@ -105,7 +105,7 @@ export function SpacesList(props: SpacesListProps & { readonly mark: StatusMark 
           </span>
         ) : null}
       </SharedTooltipTrigger>
-      <PopoverPopup align="end" padding="none" className="w-72" aria-label="Espacios y proyectos">
+      <PopoverPopup align="end" padding="none" className="w-72" aria-label="Spaces and projects">
         <ListContent {...content} onClose={() => setOpen(false)} />
       </PopoverPopup>
     </Popover>
@@ -216,8 +216,7 @@ function ListContent(props: SpacesListProps & { readonly onClose: () => void }) 
       ? null
       : everything.filter((row) => searchable(`${row.name} ${row.detail ?? ""}`).includes(needle));
   const reachable =
-    results ??
-    (showHidden ? everything : everything.slice(0, everything.length - hidden.length));
+    results ?? (showHidden ? everything : everything.slice(0, everything.length - hidden.length));
   const activeRow =
     reachable.find((row) => row.rowId === activeRowId) ?? (results ? results[0] : undefined);
   const optionId = (row: Row) => `${listId}-${everything.indexOf(row)}`;
@@ -274,8 +273,8 @@ function ListContent(props: SpacesListProps & { readonly onClose: () => void }) 
         aria-expanded
         aria-controls={listId}
         aria-activedescendant={activeRow ? optionId(activeRow) : undefined}
-        aria-label="Buscar espacio o proyecto"
-        placeholder="Buscar espacio o proyecto…"
+        aria-label="Search spaces and projects"
+        placeholder="Search spaces and projects…"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -287,14 +286,14 @@ function ListContent(props: SpacesListProps & { readonly onClose: () => void }) 
       <div
         id={listId}
         role="listbox"
-        aria-label="Espacios y proyectos"
+        aria-label="Spaces and projects"
         // Typing searches wherever the last click was.
         onMouseDown={(event) => event.preventDefault()}
         className="max-h-[min(28rem,60vh)] overflow-y-auto overscroll-contain p-1"
       >
         {results ? (
           results.length === 0 ? (
-            <p className="px-2 py-3 text-center text-sm text-muted-foreground">Sin resultados.</p>
+            <p className="px-2 py-3 text-center text-sm text-muted-foreground">No results.</p>
           ) : (
             results.map((row) => <div key={row.rowId}>{renderRow(row, false)}</div>)
           )
@@ -321,7 +320,7 @@ function ListContent(props: SpacesListProps & { readonly onClose: () => void }) 
               <>
                 {sections.length > 0 ? (
                   <p className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
-                    Sin espacio
+                    No space
                   </p>
                 ) : null}
                 <Sortable ids={loose.map((row) => row.id)} onMove={props.onMove}>
@@ -343,7 +342,7 @@ function ListContent(props: SpacesListProps & { readonly onClose: () => void }) 
                     aria-hidden
                     className={cn("size-4 shrink-0", showHidden && "rotate-90")}
                   />
-                  Ocultos
+                  Hidden
                   <span className="tabular-nums">{hidden.filter((row) => row.hidden).length}</span>
                   {!showHidden && hidden.some((row) => row.mark === "pending") ? (
                     <StatusGlyph mark="pending" className="ms-auto" />
@@ -373,13 +372,15 @@ function ListRow(props: {
   readonly onSetHidden: (id: string, hidden: boolean) => void;
 }) {
   const { row, active } = props;
-  const action = row.hidden ? "Mostrar en la barra" : "Ocultar de la barra";
+  const action = row.hidden ? "Show in the bar" : "Hide from the bar";
   return (
     <div
       id={props.optionId}
       role="option"
       aria-selected={props.current}
-      aria-label={[row.name, row.detail, row.mark && MARK_LABELS[row.mark]].filter(Boolean).join(", ")}
+      aria-label={[row.name, row.detail, row.mark && MARK_LABELS[row.mark]]
+        .filter(Boolean)
+        .join(", ")}
       data-row={row.id}
       onPointerMove={active ? undefined : props.onActivate}
       onClick={props.onPick}
