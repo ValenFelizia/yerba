@@ -69,4 +69,4 @@ export function useTileDrag(
 
 /** Classes for a tile that can be dragged: faded while it is, with a line where one would land. */
 export const TILE_DRAG_CLASS =
-  "*:pointer-events-none data-dragging:opacity-40 data-drop:after:absolute data-drop:after:inset-y-1 data-drop:after:w-0.5 data-drop:after:rounded-full data-drop:after:bg-primary data-[drop=before]:after:-start-0.5 data-[drop=after]:after:-end-0.5";
+  "*:pointer-events-none data-dragging:opacity-40 data-drop:after:absolute data-drop:after:inset-y-1 data-drop:after:w-0.5 data-drop:after:rounded-full data-drop:after:bg-primary data-[drop=before]:after:start-0 data-[drop=after]:after:-end-0.5";
