@@ -4,7 +4,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import type { StatusCount, StatusMark } from "./statusEntries";
 
-function revealTile(tile: HTMLButtonElement | null) {
+export function revealTile(tile: HTMLButtonElement | null) {
   tile?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -40,7 +40,7 @@ export function StatusGlyph({ mark, className }: { mark: StatusMark; className?:
   );
 }
 
-export function StatusTile(props: {
+export interface StatusTileProps {
   readonly name: string;
   /** The one thing the tile says about its threads. The tooltip has every status. */
   readonly mark: StatusMark | null;
@@ -48,10 +48,14 @@ export function StatusTile(props: {
   readonly statuses: readonly StatusCount[];
   readonly selected: boolean;
   readonly showName?: boolean;
+  /** What the "glow" style shows on the tile. All of `statuses` when left out. */
+  readonly shown?: readonly StatusCount[];
   readonly onClick: (event: MouseEvent) => void;
   readonly onContextMenu?: (event: MouseEvent) => void;
   readonly children: ReactNode;
-}) {
+}
+
+export function StatusTile(props: StatusTileProps) {
   const { name, mark, statuses, selected } = props;
   return (
     <SharedTooltipTrigger

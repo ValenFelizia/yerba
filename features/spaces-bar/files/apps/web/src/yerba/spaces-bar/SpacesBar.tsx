@@ -88,6 +88,8 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "~/components/ui/menu";
+import { LOCAL_BAR_STYLE, type LocalBarStyle } from "../localConfig";
+import { GlowTile } from "./GlowTile";
 import { StatusGlyph, StatusTile } from "./StatusTile";
 import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
@@ -114,6 +116,14 @@ type SpaceDialogState =
       readonly selectedKeys: readonly string[];
     };
 
+/** What the project menu can do besides arranging the bar. */
+export interface ProjectActions {
+  readonly newThread: (project: SidebarProjectSnapshot) => void;
+  readonly copyPath: (project: SidebarProjectSnapshot) => void;
+  readonly canPin: (project: SidebarProjectSnapshot) => boolean;
+  readonly setPinned: (project: SidebarProjectSnapshot, pinned: boolean) => void;
+}
+
 export interface SpacesBarProps {
   readonly state: SpacesBarState;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
@@ -122,7 +132,9 @@ export interface SpacesBarProps {
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (project: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
+  readonly projectActions: ProjectActions;
   readonly onFocus: () => void;
+  readonly barStyle?: LocalBarStyle;
 }
 
 /** Local storage that says so when a change could not be saved. */
@@ -262,10 +274,11 @@ function SpaceIcon({
 }: {
   space: ResolvedSidebarSpace;
   logoSrc: string | null;
-  size?: "strip" | "menu";
+  size?: "strip" | "large" | "menu";
 }) {
+  const box = { strip: "size-6", large: "size-7", menu: "size-4 rounded-sm" }[size];
   if (space.kind === "all") {
-    return <LayersIcon className={size === "strip" ? "size-4.5" : "size-4"} aria-hidden />;
+    return <LayersIcon className={size === "menu" ? "size-4" : "size-4.5"} aria-hidden />;
   }
   if (logoSrc !== null) {
     return (
@@ -275,10 +288,7 @@ function SpaceIcon({
         aria-hidden
         draggable={false}
         data-space-logo={space.id}
-        className={cn(
-          "shrink-0 rounded-md object-contain",
-          size === "strip" ? "size-6" : "size-4 rounded-sm",
-        )}
+        className={cn("shrink-0 rounded-md object-contain", box)}
       />
     );
   }
@@ -290,7 +300,8 @@ function SpaceIcon({
         aria-hidden
         className={cn(
           "flex shrink-0 items-center justify-center rounded-md font-semibold tracking-tight",
-          size === "strip" ? "size-6 text-2xs" : "size-4 rounded-sm text-4xs",
+          box,
+          { strip: "text-2xs", large: "text-xs", menu: "text-4xs" }[size],
         )}
         style={{ color, backgroundColor: `color-mix(in oklab, ${color} 20%, transparent)` }}
       >
@@ -298,7 +309,7 @@ function SpaceIcon({
       </span>
     );
   }
-  return <FolderIcon className={size === "strip" ? "size-5" : "size-4"} aria-hidden />;
+  return <FolderIcon className={size === "menu" ? "size-4" : "size-5"} aria-hidden />;
 }
 
 /**
@@ -313,9 +324,13 @@ export function SpacesBar({
   onToggleProjectScopeKey,
   onOpenProjectSettings,
   onOpenAddProject,
+  projectActions,
   onFocus,
+  barStyle = LOCAL_BAR_STYLE,
 }: SpacesBarProps) {
   const gt = useGT();
+  const glowing = barStyle === "glow";
+  const Tile = glowing ? GlowTile : StatusTile;
   const { entries, pendingCount, pendingOnly, togglePendingOnly } = state;
   const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
   const [savedSpaces, persistSpaces] = usePersisted(
@@ -725,8 +740,31 @@ export function SpacesBar({
     const key = group.projectKey;
     const hidden = isProjectHidden(layout, group);
     const inSpace = bar.spaces.some((space) => space.keys.includes(key));
+    const counts = countStatuses(entriesOf(entries, [group]));
     const items: ContextMenuItem[] = [
-      { id: "visibility", label: hidden ? "Show in the bar" : "Hide from the bar" },
+      ...(glowing && counts.length > 0
+        ? [
+            {
+              id: "counts",
+              label: counts.map(({ status, count }) => `${status.label} ${count}`).join(" · "),
+              header: true,
+            },
+          ]
+        : []),
+      { id: "new-thread", label: gt`New thread` },
+      { id: "copy-path", label: gt`Copy path` },
+      ...(projectActions.canPin(group)
+        ? [
+            group.pinned
+              ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
+              : { id: "pin", label: gt`Pin project`, icon: "pin" },
+          ]
+        : []),
+      {
+        id: "visibility",
+        label: hidden ? "Show in the bar" : "Hide from the bar",
+        separatorBefore: true,
+      },
       {
         id: "move",
         label: "Move to space",
@@ -743,7 +781,11 @@ export function SpacesBar({
       { id: "settings", label: gt`Project settings`, icon: "settings", separatorBefore: true },
     ];
     void openMenu(event, items, (action) => {
-      if (action === "visibility") setItemHidden(key, !hidden);
+      if (action === "new-thread") projectActions.newThread(group);
+      else if (action === "copy-path") projectActions.copyPath(group);
+      else if (action === "pin" || action === "unpin") {
+        projectActions.setPinned(group, action === "pin");
+      } else if (action === "visibility") setItemHidden(key, !hidden);
       else if (action === "settings") onOpenProjectSettings(group);
       else if (action === "none") moveProject(key, null);
       else if (action === "new") {
@@ -784,15 +826,17 @@ export function SpacesBar({
 
   const renderSpaceTile = ({ space, groups, open, visiting }: BarItem & { kind: "space" }) => {
     const selected = chosenSpace?.id === space.id;
+    const spaceEntries = entriesOf(entries, groups);
     return (
-      <StatusTile
+      <Tile
         key={space.id}
         name={space.name}
         statuses={countStatuses(entriesOf(entries, space.groups))}
         selected={selected}
         showName={visiting && !open}
         // Its projects show their own marks beside it, so a total would only repeat them.
-        mark={selected || open ? null : topMark(entriesOf(entries, groups))}
+        mark={selected || open ? null : topMark(spaceEntries)}
+        shown={open ? [] : countStatuses(spaceEntries)}
         hint={space.isAvailable ? null : "No projects available"}
         onClick={() => {
           if (selected) onSetProjectScopeKeys([]);
@@ -800,8 +844,12 @@ export function SpacesBar({
         }}
         onContextMenu={(event) => openSpaceMenu(event, space)}
       >
-        <SpaceIcon space={space} logoSrc={logoFor(space.id).src} />
-      </StatusTile>
+        <SpaceIcon
+          space={space}
+          logoSrc={logoFor(space.id).src}
+          size={glowing ? "large" : "strip"}
+        />
+      </Tile>
     );
   };
 
@@ -815,7 +863,7 @@ export function SpacesBar({
     const selected = !inWholeSpace && currentScopeKeys.includes(key);
     const projectEntries = entriesOf(entries, [group]);
     return (
-      <StatusTile
+      <Tile
         key={key}
         name={tileName(group, scopeGroups)}
         statuses={countStatuses(projectEntries)}
@@ -835,8 +883,8 @@ export function SpacesBar({
         }}
         onContextMenu={(event) => openProjectMenu(event, group)}
       >
-        {renderProjectIcon(group, "size-6")}
-      </StatusTile>
+        {renderProjectIcon(group, glowing ? "size-7" : "size-6")}
+      </Tile>
     );
   };
 
@@ -879,7 +927,7 @@ export function SpacesBar({
         className="flex min-w-0 items-center gap-0.5 pt-1"
         onFocus={onFocus}
       >
-        <StatusTile
+        <Tile
           name={gt`All projects`}
           statuses={countStatuses(entries)}
           selected={currentScopeKeys.length === 0}
@@ -887,8 +935,8 @@ export function SpacesBar({
           mark={null}
           onClick={() => onSetProjectScopeKeys([])}
         >
-          <LayersIcon className="size-4.5" aria-hidden />
-        </StatusTile>
+          <LayersIcon className={glowing ? "size-5" : "size-4.5"} aria-hidden />
+        </Tile>
         <div
           ref={scrollWithMouse}
           data-testid="spaces-bar-strip"

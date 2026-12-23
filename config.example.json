@@ -4,6 +4,7 @@
     "open-in-repo",
     "compact-status"
   ],
+  "barStyle": "marks",
   "spaces": [
     {
       "id": "studio",

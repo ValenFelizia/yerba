@@ -1,6 +1,6 @@
 # spaces-bar
 
-Puts your projects in a single row above the thread list and lets you group them into **spaces**. Each tile carries at most one mark, so you can see where you're needed without opening anything.
+Puts your projects in a single row above the thread list and lets you group them into **spaces**. Each tile carries at most one mark by default, so you can see where you're needed without opening anything.
 
 By [ValenFelizia](https://github.com/ValenFelizia) and [iledesma08](https://github.com/iledesma08).
 
@@ -22,6 +22,26 @@ Hover over a tile to see the count for every status:
 
 <img src="screenshots/tooltip.png" width="224" alt="Tooltip for Studio: 1 input, 2 working, 1 done">
 
+## Styles
+
+The marks above are the default style. To see every status at once, set `"barStyle": "glow"` in `config.local.json` and build again:
+
+<img src="screenshots/glow.png" width="292" alt="The bar in the glow style, with glows and several symbols per project">
+
+| On the tile | Meaning |
+| --- | --- |
+| Red glow | A thread failed |
+| Amber glow | A thread needs your input or approval, or came back from snooze and is idle |
+| ✓ | Done, and you haven't opened it yet |
+| ○ | Working |
+| Moon | Snoozed |
+| Pause sign | Paused by a usage limit |
+| Grey dot | Waiting |
+
+Icons are slightly larger in this style, and selected tiles keep their symbols. Right-clicking a project also shows its status counts:
+
+<img src="screenshots/glow-menu.png" width="440" alt="Right-click menu of a project, with its status counts at the top">
+
 ## Filter by space or project
 
 Click a space to list only its threads. It opens to show its projects beside it, each with its own mark:
@@ -33,7 +53,7 @@ Click a space to list only its threads. It opens to show its projects beside it,
 | Click a space or project | Shows only its threads |
 | Click it again | Goes back: from a project to its space, from a space to all projects |
 | Shift+click a project | Adds it to the selection, or removes it |
-| Right-click a project | Hides it, moves it to another space or opens its settings |
+| Right-click a project | Starts a thread, copies its path, pins it, hides it, moves it to another space or opens its settings |
 | Right-click a space | Hides or edits it |
 | Drag the row, or scroll over it | Moves through the tiles that don't fit |
 

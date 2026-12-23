@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..8e4e01dd6f9d4d5ada5f229af5ccacccde03fabc 100644
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa1030c2f1 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -42,7 +42,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..8e4e01dd6f9d4d5ada5f229af5ccaccc
    const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
    const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
    const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-@@ -3794,6 +3802,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3794,6 +3802,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                activeSearchResultIndex={activeSearchResultIndex}
                onClearSearch={clearThreadSearch}
              />
@@ -54,6 +54,12 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..8e4e01dd6f9d4d5ada5f229af5ccaccc
 +              onToggleProjectScopeKey={toggleProjectScopeKey}
 +              onOpenProjectSettings={openProjectSettings}
 +              onOpenAddProject={openAddProjectCommandPalette}
++              projectActions={{
++                newThread: startThreadInProjectFolder,
++                copyPath: ({ workspaceRoot: path }) => copyPathToClipboard(path, { path }),
++                canPin: canPinProject,
++                setPinned: setProjectGroupPinned,
++              }}
 +              onFocus={() => setSearchFocused(false)}
 +            />
            </SidebarGroup>
