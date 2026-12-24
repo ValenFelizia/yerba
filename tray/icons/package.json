@@ -1,0 +1,16 @@
+{
+  "name": "@yerba/tray-icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Renders the mate tray icon SVGs to PNGs at 16, 24, 32 and 48 px and builds the preview contact sheet.",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
