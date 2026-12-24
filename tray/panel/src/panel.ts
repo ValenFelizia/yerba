@@ -319,6 +319,7 @@ export class Panel {
     if (view.button.title !== title) view.button.title = title;
 
     if (view.project.textContent !== row.project) view.project.textContent = row.project;
+    if (view.project.title !== row.project) view.project.title = row.project;
     view.project.hidden = row.project.length === 0;
 
     this.updateSide(view);
@@ -328,6 +329,16 @@ export class Panel {
     const side = rowSide(view.row, Date.now());
     if (view.side.textContent !== side.text) view.side.textContent = side.text;
     view.side.hidden = side.text.length === 0;
+
+    // Without the word on the right, only the icon tells a waiting thread from a working one.
+    const label = STATUS_META[view.row.status].label;
+    if (side.text === label) {
+      view.iconSlot.removeAttribute("role");
+      view.iconSlot.removeAttribute("aria-label");
+    } else {
+      view.iconSlot.setAttribute("role", "img");
+      view.iconSlot.setAttribute("aria-label", label);
+    }
 
     const className = side.tone === null ? "row__side" : `row__side tone-${side.tone}`;
     if (view.side.className !== className) view.side.className = className;
