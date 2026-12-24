@@ -33,7 +33,7 @@ let _ = core.await;
 
 ## The token
 
-It asks T3 Code's own `t3` command for a session that can only read threads and lasts 12 hours. The token stays in memory and goes only to `127.0.0.1`, after the server there names the environment of this data folder. If the app is killed, the token expires on its own.
+It asks T3 Code's own `t3` command for a session that can only read threads and lasts 12 hours. The token stays in memory and goes only to `127.0.0.1`, after checking that the server's process runs as this user and names the environment of this data folder. If the app is killed, the token expires on its own.
 
 ## Statuses
 
@@ -50,4 +50,4 @@ It sees only the T3 Code server on this machine, so it does not know about:
 cargo test
 ```
 
-They cover the status rules. The status logic starts from T3 Code and [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both MIT. See [LICENSE](../../LICENSE).
+They cover the status rules, and what happens to the token with a fake server and a fake `t3`. The status logic starts from T3 Code and [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both MIT. See [LICENSE](../../LICENSE).
