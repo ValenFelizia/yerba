@@ -93,6 +93,9 @@ enum RunStatus {
     Failed,
     Cancelled,
     RolledBack,
+    /// From a newer T3 Code. The thread shows its requests, and nothing guessed about its run.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Clone, Deserialize)]
@@ -271,7 +274,8 @@ impl Thread {
             RunStatus::Completed
             | RunStatus::Interrupted
             | RunStatus::Cancelled
-            | RunStatus::RolledBack => None,
+            | RunStatus::RolledBack
+            | RunStatus::Unknown => None,
         }
     }
 

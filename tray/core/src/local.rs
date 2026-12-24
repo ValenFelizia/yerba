@@ -112,13 +112,22 @@ impl Home {
         }
     }
 
-    /// The app installs its launcher in its own data folder, which is not always this one.
+    /// The app installs its launcher in its own data folder, which is not always this one. T3
+    /// Code's install scripts use `~/.local/bin`, or another folder that they add to `PATH`.
     fn cli(&self) -> Option<PathBuf> {
         let name = if cfg!(windows) { "t3.cmd" } else { "t3" };
-        [&self.0, &default_home()]
-            .map(|home| home.join("bin").join(name))
-            .into_iter()
-            .find(|path| path.is_file())
+        let user = std::env::home_dir().unwrap_or_default();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        [
+            self.0.join("bin"),
+            default_home().join("bin"),
+            user.join(".local").join("bin"),
+        ]
+        .into_iter()
+        .chain(std::env::split_paths(&path))
+        .filter(|directory| directory.is_absolute())
+        .map(|directory| directory.join(name))
+        .find(|path| path.is_file())
     }
 }
 
