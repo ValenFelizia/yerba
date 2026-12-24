@@ -70,7 +70,13 @@ impl Session {
                 .get_or_insert_with(|| tokio::spawn(self.home.clone().issue()));
             let issued = issuing.await;
             self.issuing = None;
-            self.grant = Some(issued.map_err(|_| ErrorReason::Rejected)??);
+            let grant = issued.map_err(|_| ErrorReason::Rejected)??;
+            let expiring = is_expiring(&grant);
+            self.grant = Some(grant);
+            // Renewing it again at once would issue tokens in a loop.
+            if expiring {
+                return Err(ErrorReason::Rejected);
+            }
         }
         self.grant.as_ref().ok_or(ErrorReason::Rejected)
     }
@@ -296,6 +302,7 @@ impl LiveShell {
                 self.synchronized = true;
                 return;
             }
+            Event::Unknown => return,
             Event::Snapshot {
                 snapshot,
                 resolved_repository_identity_roots,
@@ -322,7 +329,7 @@ impl LiveShell {
             projects, threads, ..
         } = &mut self.shell;
         match event {
-            Event::Synchronized {} | Event::Cursor { .. } => {}
+            Event::Synchronized {} | Event::Cursor { .. } | Event::Unknown => {}
             Event::Snapshot { snapshot, .. } => {
                 *projects = snapshot
                     .projects
@@ -390,6 +397,9 @@ enum Event {
     },
     #[serde(rename = "thread.removed")]
     ThreadRemoved { sequence: u64, thread_id: String },
+    /// From a newer T3 Code.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Deserialize)]
@@ -443,5 +453,41 @@ impl From<Exit> for End {
         } else {
             Self::Failed(ErrorReason::Protocol)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn news_from_a_newer_server_do_not_hide_the_other_threads() {
+        let thread = |id: &str, status: &str| {
+            json!({
+                "id": id, "title": id, "projectId": "p", "status": status, "lineage": {},
+                "latestRunId": "run", "latestRunCompletedAt": "2026-12-24T12:20:00Z",
+                "lastVisitedAt": "2026-12-24T12:10:00Z", "updatedAt": "2026-12-24T12:20:00Z",
+            })
+        };
+        let frame = json!({ "_tag": "Chunk", "requestId": "1", "values": [
+            { "kind": "snapshot", "snapshot": { "snapshotSequence": 1, "projects": [],
+                "threads": [thread("known", "completed"), thread("new", "hibernating")] } },
+            { "kind": "thread.pondered", "sequence": 2, "threadId": "known" },
+            { "kind": "synchronized" },
+        ]});
+        let Ok(Frame::Chunk { values }) = serde_json::from_value(frame) else {
+            panic!("the frame does not parse");
+        };
+        let mut live = LiveShell::new("env".into());
+        values.into_iter().for_each(|event| live.apply(event));
+
+        assert!(live.synchronized);
+        let now = "2026-12-24T12:30:00Z".parse().unwrap();
+        let PanelState::Live { rows, .. } = panel_state(&live.shell, now) else {
+            panic!("not live");
+        };
+        assert!(rows.iter().any(|row| row.id == "known"));
     }
 }

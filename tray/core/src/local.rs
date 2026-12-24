@@ -34,11 +34,12 @@ impl Home {
 
     /// The server that runs from this folder, or None when T3 Code is closed.
     ///
-    /// A crashed server leaves its runtime file behind and another program can take its port, so
-    /// the server has to name this folder's environment before it gets a token.
+    /// A crashed server leaves its runtime file behind and another program can take its port. So
+    /// its process has to be running, and it has to name this folder's environment.
     pub(crate) async fn server(&self) -> Option<Server> {
         #[derive(Deserialize)]
         struct Runtime {
+            pid: u32,
             port: u16,
         }
         #[derive(Deserialize)]
@@ -50,10 +51,14 @@ impl Home {
 
         let userdata = self.0.join("userdata");
         let runtime = std::fs::read(userdata.join("server-runtime.json")).ok()?;
-        let Runtime { port } = serde_json::from_slice(&runtime).ok()?;
+        let Runtime { pid, port } = serde_json::from_slice(&runtime).ok()?;
+        if !is_running_as_this_user(pid) {
+            return None;
+        }
         let environment_id = std::fs::read_to_string(userdata.join("environment-id")).ok()?;
         let descriptor: Descriptor = get(port, ".well-known/t3/environment", None).await?;
         (descriptor.environment_id == environment_id.trim()).then_some(Server {
+            pid,
             port,
             environment_id: descriptor.environment_id,
             protocol: descriptor.orchestration_protocol_version,
@@ -112,13 +117,22 @@ impl Home {
         }
     }
 
-    /// The app installs its launcher in its own data folder, which is not always this one.
+    /// The app installs its launcher in its own data folder, which is not always this one. T3
+    /// Code's install scripts use `~/.local/bin`, or another folder that they add to `PATH`.
     fn cli(&self) -> Option<PathBuf> {
         let name = if cfg!(windows) { "t3.cmd" } else { "t3" };
-        [&self.0, &default_home()]
-            .map(|home| home.join("bin").join(name))
-            .into_iter()
-            .find(|path| path.is_file())
+        let user = std::env::home_dir().unwrap_or_default();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        [
+            self.0.join("bin"),
+            default_home().join("bin"),
+            user.join(".local").join("bin"),
+        ]
+        .into_iter()
+        .chain(std::env::split_paths(&path))
+        .filter(|directory| directory.is_absolute())
+        .map(|directory| directory.join(name))
+        .find(|path| path.is_file())
     }
 }
 
@@ -130,6 +144,7 @@ fn default_home() -> PathBuf {
 }
 
 pub(crate) struct Server {
+    pid: u32,
     pub(crate) port: u16,
     pub(crate) environment_id: String,
     pub(crate) protocol: u32,
@@ -137,7 +152,7 @@ pub(crate) struct Server {
 
 impl Server {
     /// Whether the server accepts the token and it reads threads and nothing else.
-    /// None when the server did not answer.
+    /// None when the server ended or did not answer.
     pub(crate) async fn accepts(&self, grant: &Grant) -> Option<bool> {
         #[derive(Deserialize)]
         struct Session {
@@ -145,10 +160,43 @@ impl Server {
             permissions: Option<Vec<String>>,
             scopes: Option<Vec<String>>,
         }
+        // Anyone can read the environment's name, so it does not prove who has the port now.
+        if !is_running_as_this_user(self.pid) {
+            return None;
+        }
         let session: Session = get(self.port, "api/auth/session", Some(grant.bearer())).await?;
         let granted = session.permissions.or(session.scopes).unwrap_or_default();
         Some(session.authenticated && granted == [SCOPE])
     }
+}
+
+/// T3 Code's own `isProcessAlive`, and the process also has to belong to this user.
+#[cfg(windows)]
+fn is_running_as_this_user(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: plain calls, and the handle is closed once. Windows does not open the process of
+    // another user for a program without administrator rights.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let mut code = 0;
+        let known = GetExitCodeProcess(process, &mut code) != 0;
+        CloseHandle(process);
+        known && code == STILL_ACTIVE as u32
+    }
+}
+
+/// T3 Code's own `isProcessAlive`, and the process also has to belong to this user.
+#[cfg(target_os = "linux")]
+fn is_running_as_this_user(pid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let owner = |path: &str| std::fs::metadata(path).map(|process| process.uid()).ok();
+    owner(&format!("/proc/{pid}")).is_some_and(|uid| Some(uid) == owner("/proc/self"))
 }
 
 /// A read-only session. It has no `Debug`, so the token cannot reach a log by accident.
