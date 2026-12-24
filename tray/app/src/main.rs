@@ -19,7 +19,7 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tokio::sync::{oneshot, watch};
-use tokio::time::{MissedTickBehavior, interval, timeout};
+use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
 use yerba_tray_core::{Home, PanelState};
 
 use icon::{Icon, tooltip};
@@ -288,6 +288,14 @@ fn show(app: &AppHandle) {
     if let Some(window) = window(app) {
         let _ = window.show();
         let _ = window.set_focus();
+        // On Linux the window appears a moment later, and Tauri drops the focus asked for before
+        // that. Without the focus, neither Esc nor a click outside closes the panel.
+        if cfg!(target_os = "linux") {
+            tauri::async_runtime::spawn(async move {
+                sleep(Duration::from_millis(100)).await;
+                let _ = window.set_focus();
+            });
+        }
     }
 }
 
