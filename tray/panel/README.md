@@ -35,7 +35,7 @@ hide(): void;
 - `emit(state)`: pushes a state, like the Rust side will.
 - `calls`: every `openThread`, `openApp` and `hide` the panel made.
 
-The next PR replaces `createMockHost` in `src/main.ts` with the Tauri host and deletes the mock's backdrop rule. Nothing else in the panel should need to change.
+The next PR replaces `createMockHost` in `src/main.ts` with the Tauri host and deletes the mock's backdrop rule. The panel's height changes with its content, so that host must also watch `#panel` with a `ResizeObserver`, resize the window to match and keep it next to the taskbar. The shadow is only drawn in the browser preview.
 
 ## How rows look
 

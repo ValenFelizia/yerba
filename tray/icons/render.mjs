@@ -174,7 +174,7 @@ async function renderPreview(svgs) {
   const GAP = 16;
   const dark = realSizeBand(PAD, { dark: true, title: "On a dark taskbar", subtitle: "real size: 16, 24, 32 and 48 px · transparent PNGs" }, pngs);
   const lightY = PAD + dark.height + GAP;
-  const light = realSizeBand(lightY, { dark: false, title: "On a light taskbar", subtitle: "same files, no outline or halo added" }, pngs);
+  const light = realSizeBand(lightY, { dark: false, title: "On a light taskbar", subtitle: "same files as above" }, pngs);
   const bigY = lightY + light.height + GAP;
   const big = enlargeBlock(bigY, svgs);
   const H = bigY + big.height + PAD;

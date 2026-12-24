@@ -34,4 +34,4 @@ npm ci
 npm run render
 ```
 
-That rewrites the 32 PNGs in `png/` and `preview.png`. Everything is deterministic, so running it twice leaves the same bytes.
+That rewrites the 32 PNGs in `png/` and `preview.png`. The PNGs in `png/` come out the same every time. `preview.png` uses system fonts, so it can differ between machines.

@@ -5,7 +5,6 @@ import { arrowIcon, noticeIcon, statusIcon } from "./icons";
 const TIME_REFRESH_MS = 30_000;
 
 interface RowView {
-  readonly key: string;
   readonly button: HTMLButtonElement;
   readonly iconSlot: HTMLSpanElement;
   readonly title: HTMLSpanElement;
@@ -108,6 +107,11 @@ export class Panel {
     this.footerButton.addEventListener("click", () => this.host.openApp());
     window.addEventListener("keydown", this.onKeyDown);
 
+    // The page outlives the hidden window, so each opening has to start clean.
+    window.addEventListener("blur", this.onBlur);
+    window.addEventListener("focus", this.onFocus);
+    if (!document.hasFocus()) this.onBlur();
+
     // Show "connecting" only until the host pushes its first state.
     this.update({ kind: "connecting" });
     this.host.subscribe((state) => this.update(state));
@@ -138,8 +142,19 @@ export class Panel {
     this.restoreFocus(focused);
   }
 
+  private readonly onBlur = (): void => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    this.body.scrollTop = 0;
+    // Hiding a Tauri window does not stop its animations.
+    document.documentElement.dataset.inactive = "";
+  };
+
+  private readonly onFocus = (): void => {
+    delete document.documentElement.dataset.inactive;
+    this.refreshTimes();
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.isComposing) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
 
     if (event.key === "Escape") {
@@ -212,6 +227,13 @@ export class Panel {
       const sectionRows = rows.filter((row) => row.section === section.key);
       sectionView.root.hidden = sectionRows.length === 0;
 
+      // Rows that leave go first, so the ones that stay are not moved: moving a
+      // row drops a click in progress and restarts its spinner.
+      const staying = new Set(sectionRows.map(rowKey));
+      for (const child of [...sectionView.list.children]) {
+        if (!staying.has((child as HTMLElement).dataset.key ?? "")) child.remove();
+      }
+
       sectionRows.forEach((row, index) => {
         const key = rowKey(row);
         wanted.add(key);
@@ -226,12 +248,6 @@ export class Panel {
         const at = sectionView.list.children[index] ?? null;
         if (at !== view.button) sectionView.list.insertBefore(view.button, at);
       });
-
-      while (sectionView.list.children.length > sectionRows.length) {
-        const last = sectionView.list.lastElementChild;
-        if (!last) break;
-        last.remove();
-      }
     }
 
     for (const [key, view] of this.rows) {
@@ -272,7 +288,6 @@ export class Panel {
     button.append(iconSlot, text, side);
 
     const view: RowView = {
-      key,
       button,
       iconSlot,
       title,

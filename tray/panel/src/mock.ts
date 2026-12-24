@@ -120,10 +120,8 @@ function liveState(seeds: readonly Seed[], nowMs: number): PanelState {
 export function stateForScenario(scenario: string | null, nowMs: number): PanelState {
   switch ((scenario ?? "live").toLowerCase()) {
     case "live":
-    case "default":
       return liveState(LIVE, nowMs);
     case "thirty":
-    case "30":
       return liveState(THIRTY, nowMs);
     case "empty":
       return { kind: "live", rows: [], counts: { attention: 0, done: 0, working: 0 } };
