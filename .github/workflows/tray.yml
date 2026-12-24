@@ -75,3 +75,4 @@ jobs:
             tray/app/target/release/bundle/deb/*.deb
             tray/app/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
+          retention-days: 14

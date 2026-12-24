@@ -169,12 +169,9 @@ fn on_tray_event(app: &AppHandle, event: &TrayIconEvent) {
                 show(app);
             }
         }
-        // The second press of a double click has its own event.
+        // The second press of a double click is a `DoubleClick`, ignored so that both presses do
+        // the same: people double click to open.
         TrayIconEvent::Click {
-            button: MouseButton::Left,
-            ..
-        }
-        | TrayIconEvent::DoubleClick {
             button: MouseButton::Left,
             ..
         } => {
