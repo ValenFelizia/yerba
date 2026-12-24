@@ -16,6 +16,8 @@ Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop
 
 Each feature has its own README with screenshots.
 
+There is also a separate [tray app](tray/README.md) for Windows and Linux that shows which threads need you, are done or are working.
+
 ## Install
 
 You need git, Node 24 or later, [Vite+](https://viteplus.dev) (`vp`) and the T3 Code desktop app.

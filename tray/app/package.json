@@ -1,0 +1,15 @@
+{
+  "name": "@yerba/tray-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Tauri command line that builds the yerba tray app.",
+  "scripts": {
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

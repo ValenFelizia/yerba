@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "yerba tray",
+  "identifier": "io.github.valenfelizia.yerba.tray",
+  "build": {
+    "beforeBuildCommand": { "script": "npm run build", "cwd": "../panel" },
+    "frontendDist": "../panel/dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": ["panel"],
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "data:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "rpm"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "category": "DeveloperTool",
+    "homepage": "https://github.com/ValenFelizia/yerba",
+    "licenseFile": "../../LICENSE"
+  }
+}

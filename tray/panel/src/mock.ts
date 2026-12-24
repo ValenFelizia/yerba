@@ -1,8 +1,8 @@
 import type { PanelState, Row, Section, Status, TrayHost } from "./host";
 
 /**
- * Stand-in host for development and screenshots. The Tauri host replaces it in
- * the next PR. Pick a scenario with `?scenario=` in the URL, push new states
+ * Stand-in host for development and screenshots. The built page
+ * uses the Tauri host instead. Pick a scenario with `?scenario=` in the URL, push new states
  * with `window.__yerbaMock.emit(state)`, and read the recorded clicks from
  * `window.__yerbaMock.calls`. Every name below is invented.
  */
