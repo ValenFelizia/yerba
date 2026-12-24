@@ -18,7 +18,7 @@ export const STATUS_META: Record<Status, StatusMeta> = {
   request: { label: "Request", tone: "lavender", section: "attention" },
   failed: { label: "Failed", tone: "red", section: "attention" },
   limited: { label: "Limit reached", tone: "orange", section: "attention" },
-  woke: { label: "Ready", tone: "green", section: "done" },
+  woke: { label: "Woke up", tone: "green", section: "attention" },
   done: { label: "Done", tone: "green", section: "done" },
   working: { label: "Working", tone: "blue", section: "working" },
   waiting: { label: "Waiting", tone: "muted", section: "working" },

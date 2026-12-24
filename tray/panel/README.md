@@ -47,7 +47,7 @@ The next PR replaces `createMockHost` in `src/main.ts` with the Tauri host and d
 | `request` | Request | speech bubble | lavender |
 | `failed` | Failed | cross in a circle | red |
 | `limited` | Limit reached | hourglass | orange |
-| `woke` | Ready | bell | green |
+| `woke` | Woke up | bell | green |
 | `done` | Done | check in a circle | green |
 | `working` | Working | dashed ring, spinning | blue |
 | `waiting` | Waiting | clock | muted |
