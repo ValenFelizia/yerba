@@ -1,56 +1,41 @@
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index f673e1e077b0135ac89eaf9f98eb233de69aa249..b10c709ec1a86e3483b07cea0ad7e56e7575943f 100644
+index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f5719787a5d 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -260,6 +260,13 @@ import {
+@@ -260,6 +260,12 @@ import {
    buildNewThreadInProjectItems,
    buildProjectSearchItems,
  } from "./CommandPaletteProjectItems";
 +import {
-+  SCOPED_NEW_THREAD_FILTER_GROUP,
-+  SCOPED_NEW_THREAD_OTHER_GROUP,
-+  isNewThreadPickerGroupValue,
-+  splitScopedNewThreadItems,
-+} from "../yerba/scoped-new-thread/scopedNewThreadOrder";
-+import { useScopedNewThreadGroupKeys } from "../yerba/scoped-new-thread/useScopedNewThreadGroupKeys";
++  FILTERED_PROJECTS_GROUP,
++  OTHER_PROJECTS_GROUP,
++  splitByFilter,
++  useSidebarFilterKeys,
++} from "../yerba/scoped-new-thread/scopedNewThread";
  import {
    CommandPaletteSubmitButton,
    NewProjectPublishHostPicker,
-@@ -772,6 +779,7 @@ function OpenCommandPaletteDialog(props: {
+@@ -772,6 +778,7 @@ function OpenCommandPaletteDialog(props: {
    const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
    const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
    const projectGroups = useSortedProjectGroups(environmentLabelById);
-+  const scopedNewThreadGroupKeys = useScopedNewThreadGroupKeys(projectGroups);
++  const sidebarFilterKeys = useSidebarFilterKeys(projectGroups);
    const contextualProjectRef = resolveThreadActionProjectRef({
      activeDraftThread,
      activeThread: activeThread ?? undefined,
-@@ -2213,6 +2221,25 @@ function OpenCommandPaletteDialog(props: {
+@@ -2213,6 +2220,11 @@ function OpenCommandPaletteDialog(props: {
    }
  
    const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
-+  const scopedNewThreadSplit =
-+    currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP && scopedNewThreadGroupKeys !== null
-+      ? splitScopedNewThreadItems({
-+          items: projectThreadItems,
-+          entries: projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({
-+            projectKey: group.projectKey,
-+            targetKey: `${targetProject.environmentId}:${targetProject.id}`,
-+            pinned: group.pinned,
-+            isPreferred,
-+            isScratch: isScratchProject(
-+              targetProject,
-+              scratchWorkspaceRootFor(targetProject.environmentId),
-+            ),
-+          })),
-+          scopedGroupKeys: scopedNewThreadGroupKeys,
-+          valuePrefix: "new-thread-in",
-+          noProjectValue: NEW_THREAD_NO_PROJECT_VALUE,
-+        })
-+      : null;
++  const newThreadSplit = splitByFilter(
++    projectThreadItems,
++    sidebarFilterKeys,
++    rowOrderKey("new-thread-in"),
++  );
    const sourceSelectionViewValue =
      addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
    const activeGroups =
-@@ -2228,14 +2255,31 @@ function OpenCommandPaletteDialog(props: {
+@@ -2228,14 +2240,31 @@ function OpenCommandPaletteDialog(props: {
          : currentView?.groups[0]?.value === "environments"
            ? addProjectEnvironmentGroups
            : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
@@ -62,19 +47,19 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..b10c709ec1a86e3483b07cea0ad7e56e
 -                  items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
 -                },
 -              ]
-+            ? scopedNewThreadSplit
++            ? newThreadSplit
 +              ? [
 +                  {
-+                    value: SCOPED_NEW_THREAD_FILTER_GROUP,
++                    value: FILTERED_PROJECTS_GROUP,
 +                    label: gt`In your filter`,
-+                    items: scopedNewThreadSplit.filtered,
++                    items: newThreadSplit.filtered,
 +                  },
-+                  ...(scopedNewThreadSplit.rest.length > 0
++                  ...(newThreadSplit.rest.length > 0
 +                    ? [
 +                        {
-+                          value: SCOPED_NEW_THREAD_OTHER_GROUP,
++                          value: OTHER_PROJECTS_GROUP,
 +                          label: gt`Other projects`,
-+                          items: scopedNewThreadSplit.rest,
++                          items: newThreadSplit.rest,
 +                        },
 +                      ]
 +                    : []),
@@ -90,7 +75,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..b10c709ec1a86e3483b07cea0ad7e56e
              : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
                ? portForwardItem.groups
                : currentView?.groups[0]?.value === "themes"
-@@ -2291,19 +2335,26 @@ function OpenCommandPaletteDialog(props: {
+@@ -2291,19 +2320,27 @@ function OpenCommandPaletteDialog(props: {
      messages,
    );
    // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
@@ -103,10 +88,11 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..b10c709ec1a86e3483b07cea0ad7e56e
 -            item.kind === "action" &&
 -            item.value !== NEW_THREAD_NO_PROJECT_VALUE &&
 -            item.value !== addProjectAction.value,
++  const newThreadGroups = [NEW_THREAD_IN_GROUP, FILTERED_PROJECTS_GROUP, OTHER_PROJECTS_GROUP];
 +  const newThreadJumpItems = new Map(
 +    enumerateCommandPaletteItems(
 +      searchedGroups
-+        .filter((group) => isNewThreadPickerGroupValue(group.value))
++        .filter((group) => newThreadGroups.includes(group.value))
 +        .flatMap((group) =>
 +          group.items.filter(
 +            (item): item is CommandPaletteActionItem =>
@@ -121,7 +107,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..b10c709ec1a86e3483b07cea0ad7e56e
 +    ).map((item) => [item.value, item] as const),
 +  );
 +  const filteredGroups = searchedGroups.map((group) => {
-+    if (!isNewThreadPickerGroupValue(group.value)) return group;
++    if (!newThreadGroups.includes(group.value)) return group;
 +    return {
 +      ...group,
 +      items: group.items.map((item) => newThreadJumpItems.get(item.value) ?? item),

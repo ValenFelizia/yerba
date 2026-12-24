@@ -19,4 +19,4 @@ There is nothing to configure.
 
 ## How it's built
 
-It changes a few lines of T3 Code's `CommandPalette.tsx`. The rest is in [`files/apps/web/src/yerba/scoped-new-thread`](files/apps/web/src/yerba/scoped-new-thread), with a unit test for the ordering. The screenshot uses invented project names.
+It changes a few lines of T3 Code's `CommandPalette.tsx`. The rest is in [`files/apps/web/src/yerba/scoped-new-thread`](files/apps/web/src/yerba/scoped-new-thread), with a browser test that opens the picker with a filter on. The screenshot uses invented project names.
