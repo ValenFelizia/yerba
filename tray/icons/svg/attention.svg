@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>yerba tray icon: attention</title>
+  <defs>
+    <clipPath id="gourd">
+      <ellipse cx="27" cy="39.5" rx="17.2" ry="20.2"/>
+    </clipPath>
+  </defs>
+  <!-- dark outline: keeps the pale metal readable on light taskbars -->
+  <g fill="#231710" stroke="#231710" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="27" cy="39.5" rx="17.2" ry="20.2"/>
+    <ellipse cx="27" cy="20.5" rx="17.6" ry="5.6"/>
+    <path d="M32.5 19.5 55 7.5" fill="none" stroke-width="8.4"/>
+    <path d="M52.8 8.7 56 7" fill="none" stroke-width="10"/>
+  </g>
+  <!-- gourd -->
+  <ellipse cx="27" cy="39.5" rx="17.2" ry="20.2" fill="#B4692F"/>
+  <g clip-path="url(#gourd)">
+    <ellipse cx="27" cy="57.5" rx="19" ry="12.5" fill="#94511F"/>
+  </g>
+  <!-- rim and opening -->
+  <ellipse cx="27" cy="20.5" rx="17.6" ry="5.6" fill="#DCE4EC"/>
+  <ellipse cx="27" cy="21.2" rx="15.4" ry="4.1" fill="#B7C3CF" opacity="0.55"/>
+  <ellipse cx="27" cy="20.6" rx="12.6" ry="3.2" fill="#4B2A12"/>
+  <!-- bombilla (metal straw) -->
+  <path d="M32.5 19.5 55 7.5" fill="none" stroke="#DCE4EC" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M52.8 8.7 56 7" fill="none" stroke="#DCE4EC" stroke-width="6.6" stroke-linecap="round"/>
+  <!-- attention badge, bottom right -->
+  <g>
+    <circle cx="50.5" cy="50.5" r="11" fill="#231710"/>
+    <circle cx="50.5" cy="50.5" r="8.2" fill="#FFB224"/>
+    <ellipse cx="48.3" cy="47.6" rx="2.6" ry="1.7" fill="#FFE3A8" opacity="0.55" transform="rotate(-32 48.3 47.6)"/>
+  </g>
+</svg>
