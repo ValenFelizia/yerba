@@ -1,0 +1,21 @@
+[package]
+name = "yerba-tray-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+description = "Connects to the local T3 Code server and tells which threads need you, are done or are working."
+
+[[bin]]
+name = "yerba-tray-probe"
+path = "src/bin/yerba-tray-probe.rs"
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink"] } # reads and writes the WebSocket stream
+jiff = { version = "1", default-features = false, features = ["std", "serde"] } # timestamps, without a time zone database
+minreq = "3" # two loopback GETs; no TLS and no dependencies
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = "0.30"
