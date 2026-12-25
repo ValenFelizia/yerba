@@ -105,6 +105,7 @@ import {
 import { GlowTile } from "./GlowTile";
 import {
   SPACE_SHORTCUT_IGNORED_SELECTOR,
+  SPACE_SHORTCUT_OPEN_MODAL_SELECTOR,
   spaceShortcutDigit,
   spaceShortcutLabel,
   spaceShortcutTargets,
@@ -775,6 +776,7 @@ export function SpacesBar({
       isCommandPaletteOpen() ||
       isModelPickerOpen() ||
       isInsideKeybindingCapture(event.target) ||
+      document.querySelector(SPACE_SHORTCUT_OPEN_MODAL_SELECTOR) !== null ||
       (event.target instanceof Element &&
         event.target.closest(SPACE_SHORTCUT_IGNORED_SELECTOR) !== null)
     ) {

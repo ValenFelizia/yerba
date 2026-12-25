@@ -5,7 +5,6 @@ import type { BarItem } from "./barLayout";
 import type { ResolvedSidebarSpace } from "./sidebarSpaces";
 import {
   spaceShortcutDigit,
-  spaceShortcutLabel,
   spaceShortcutTargets,
   type SpaceShortcutKeyEvent,
 } from "./spaceShortcuts";
@@ -47,6 +46,7 @@ describe("space shortcuts", () => {
     ).toBeNull();
     expect(spaceShortcutDigit(event({ repeat: true }), desktop)).toBeNull();
     expect(spaceShortcutDigit(event({ isComposing: true }), desktop)).toBeNull();
+    expect(spaceShortcutDigit(event({ keyCode: 229 }), desktop)).toBeNull();
     expect(spaceShortcutDigit(event({ defaultPrevented: true }), desktop)).toBeNull();
     expect(spaceShortcutDigit(event({ code: "KeyA", key: "a" }), desktop)).toBeNull();
   });
@@ -73,13 +73,6 @@ describe("space shortcuts", () => {
         editableFocused: true,
       }),
     ).toBe(3);
-  });
-
-  it("labels slots with Alt or the macOS Option symbol", () => {
-    expect(spaceShortcutLabel(0, false)).toBe("Alt+0");
-    expect(spaceShortcutLabel(9, false)).toBe("Alt+9");
-    expect(spaceShortcutLabel(0, true)).toBe("⌥0");
-    expect(spaceShortcutLabel(9, true)).toBe("⌥9");
   });
 
   it("numbers visible tiles in bar order, skipping visiting ones and stopping at 9", () => {

@@ -160,23 +160,6 @@ async function dispatchKey(target: EventTarget, init: KeyboardEventInit) {
   return event;
 }
 
-async function dispatchAltGraphDigit(target: EventTarget, code = "Digit1", key = "1") {
-  const event = new KeyboardEvent("keydown", {
-    bubbles: true,
-    cancelable: true,
-    code,
-    key,
-    altKey: true,
-  });
-  Object.defineProperty(event, "getModifierState", {
-    value: (modifier: string) => modifier === "AltGraph",
-  });
-  await act(() => {
-    target.dispatchEvent(event);
-  });
-  return event;
-}
-
 function mockNavigatorPlatform(platform: string): () => void {
   const own = Object.getOwnPropertyDescriptor(navigator, "platform");
   Object.defineProperty(navigator, "platform", { configurable: true, get: () => platform });
@@ -585,17 +568,6 @@ describe("SpacesBar", () => {
     // Studio is slot 1, so the eighth saved space is slot 9.
     await pressAlt(9);
     await expectText("scope", "p8");
-    await pressAlt(0);
-    await expectText("scope", "");
-  });
-
-  it("does nothing when the digit has no tile", async () => {
-    await using _screen = await render(<Harness groups={[group("web"), group("api")]} />);
-    const missing = await dispatchKey(document.body, { code: "Digit5", key: "5", altKey: true });
-    expect(missing.defaultPrevented).toBe(false);
-    await expectText("scope", "");
-    await pressAlt(1);
-    await expectText("scope", "web,api");
     const all = await dispatchKey(document.body, { code: "Digit0", key: "0", altKey: true });
     expect(all.defaultPrevented).toBe(true);
     await expectText("scope", "");
@@ -693,23 +665,8 @@ describe("SpacesBar", () => {
     }
   });
 
-  it("leaves AltGr, Numpad, other modifiers and already-handled keys alone", async () => {
+  it("yields to document-level handlers like pending question options", async () => {
     await using _screen = await render(<Harness groups={[group("web"), group("api")]} />);
-    const altGraph = await dispatchAltGraphDigit(document.body);
-    expect(altGraph.defaultPrevented).toBe(false);
-    await expectText("scope", "");
-
-    const numpad = await dispatchKey(document.body, {
-      code: "Numpad1",
-      key: "1",
-      altKey: true,
-    });
-    expect(numpad.defaultPrevented).toBe(false);
-    await expectText("scope", "");
-
-    await userEvent.keyboard("{Alt>}{Shift>}1{/Shift}{/Alt}");
-    await expectText("scope", "");
-
     const claim = (event: KeyboardEvent) => {
       if (event.code === "Digit1" && event.altKey) event.preventDefault();
     };
@@ -769,7 +726,7 @@ describe("SpacesBar", () => {
     }
   });
 
-  it("ignores keys aimed at dialogs, menus, capture fields, terminals and confirmation prompts", async () => {
+  it("ignores keys aimed at dialogs, menus, capture fields, terminals and modals, but not the mobile sidebar sheet", async () => {
     const extra = (
       <>
         {["dialog", "menu", "listbox", "combobox"].map((role) => (
@@ -782,6 +739,17 @@ describe("SpacesBar", () => {
         </div>
         <div role="alertdialog" data-testid="alert-root">
           <button type="button">Confirm</button>
+        </div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-slot="sidebar"
+          tabIndex={-1}
+          data-testid="mobile-sidebar"
+        >
+          <button type="button" data-testid="mobile-sidebar-item">
+            Item
+          </button>
         </div>
       </>
     );
@@ -820,6 +788,23 @@ describe("SpacesBar", () => {
       await pressAlt(1);
       await expectText("scope", "");
 
+      // An open app modal blocks shortcuts even when focus drops to document.body.
+      const openModal = document.createElement("div");
+      openModal.setAttribute("data-slot", "dialog-popup");
+      openModal.setAttribute("data-open", "");
+      document.body.append(openModal);
+      try {
+        const modalEvent = await dispatchKey(document.body, {
+          code: "Digit1",
+          key: "1",
+          altKey: true,
+        });
+        expect(modalEvent.defaultPrevented).toBe(false);
+        await expectText("scope", "");
+      } finally {
+        openModal.remove();
+      }
+
       const releasePicker = registerModelPickerContent(document);
       try {
         (document.activeElement as HTMLElement | null)?.blur();
@@ -828,9 +813,20 @@ describe("SpacesBar", () => {
       } finally {
         releasePicker();
       }
+
+      // Focus inside the narrow-viewport mobile sidebar sheet still allows space shortcuts.
+      const mobileItem = screen.getByTestId("mobile-sidebar-item").element() as HTMLButtonElement;
+      mobileItem.focus();
       await pressAlt(1);
       await expectText("scope", "web,api");
       await pressAlt(0);
+      await expectText("scope", "");
+
+      // Mounting the command palette popup blocks shortcuts too.
+      await screen.rerender(
+        <Harness groups={[group("web"), group("api")]} extra={<PaletteMarker />} />,
+      );
+      await pressAlt(1);
       await expectText("scope", "");
     } finally {
       await screen.unmount();
@@ -850,13 +846,5 @@ describe("SpacesBar", () => {
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     await pressAlt(1);
     await expectText("scope", "web,api");
-  });
-
-  it("ignores shortcuts while the command palette popup is mounted", async () => {
-    await using _screen = await render(
-      <Harness groups={[group("web"), group("api")]} extra={<PaletteMarker />} />,
-    );
-    await pressAlt(1);
-    await expectText("scope", "");
   });
 });

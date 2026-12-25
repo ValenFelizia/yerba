@@ -4,11 +4,16 @@ import type { ResolvedSidebarSpace } from "./sidebarSpaces";
 
 /** Roots whose keys belong to themselves, not to the spaces bar. */
 export const SPACE_SHORTCUT_IGNORED_SELECTOR =
-  '[role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [role="combobox"], [data-slot$="popup"]';
+  '[role="dialog"]:not([data-slot="sidebar"]), [aria-modal="true"]:not([data-slot="sidebar"]), [role="menu"], [role="listbox"], [role="combobox"], [data-slot$="popup"]:not([data-slot="sidebar"])';
+
+/** Open modals that own the keyboard even when focus falls to document.body. */
+export const SPACE_SHORTCUT_OPEN_MODAL_SELECTOR =
+  '[data-slot="dialog-popup"][data-open], [data-slot="alert-dialog-popup"][data-open], [data-slot="sheet-popup"][data-open]:not([data-slot="sidebar"])';
 
 export interface SpaceShortcutKeyEvent {
   readonly code: string;
   readonly key: string;
+  readonly keyCode?: number | undefined;
   readonly altKey: boolean;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
@@ -31,7 +36,9 @@ export function spaceShortcutDigit(
   event: SpaceShortcutKeyEvent,
   options: { readonly isMac: boolean; readonly editableFocused: boolean },
 ): number | null {
-  if (event.defaultPrevented || event.repeat || event.isComposing) return null;
+  if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229) {
+    return null;
+  }
   if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
   if (event.getModifierState?.("AltGraph")) return null;
   // On macOS, Option+digit types printable ASCII in some layouts (UK `#`, German `[`).

@@ -130,8 +130,10 @@ export function GlowTile(props: StatusTileProps) {
       label={
         <span className="flex flex-col gap-0.5">
           <span className="flex items-center gap-2">
-            <span>{name}</span>
-            {props.shortcut ? <Kbd className="ms-auto">{props.shortcut}</Kbd> : null}
+            <span className="min-w-0">{name}</span>
+            {props.shortcut ? (
+              <Kbd className="ms-auto shrink-0 whitespace-nowrap">{props.shortcut}</Kbd>
+            ) : null}
           </span>
           <StatusRows statuses={statuses} />
           {props.hint ? <span className="text-muted-foreground">{props.hint}</span> : null}
