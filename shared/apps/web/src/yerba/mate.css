@@ -1,0 +1,28 @@
+/* Steam above the mate: two short strokes that rise and fade in turn. */
+.yerba-mate-steam path {
+  animation: yerba-mate-steam 1.8s ease-in-out infinite;
+}
+
+.yerba-mate-steam path:nth-child(2) {
+  animation-delay: 0.5s;
+}
+
+@keyframes yerba-mate-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yerba-mate-steam path {
+    animation: none;
+  }
+}

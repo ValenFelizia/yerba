@@ -1,0 +1,107 @@
+diff --git a/apps/web/src/components/chat/DraftHeroHeadline.tsx b/apps/web/src/components/chat/DraftHeroHeadline.tsx
+index 8d2853475d608eb6a8f6b12af6cb653f162012aa..5cd7194aada08316b561d68deed743fffb623209 100644
+--- a/apps/web/src/components/chat/DraftHeroHeadline.tsx
++++ b/apps/web/src/components/chat/DraftHeroHeadline.tsx
+@@ -60,6 +60,12 @@ import { InlineButton } from "../ui/button";
+ import { DraftProjectName } from "./DraftProjectName";
+ import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
+ import { TriageDraftHero } from "./TriageDraftHero";
++import { MateHeroMate } from "~/yerba/mate-hero/MateHeroMate";
++import {
++  carryMateHeroPhrase,
++  forgetCarriedMateHeroPhrase,
++  useMateHeroPhrase,
++} from "~/yerba/mate-hero/mateHero";
+ 
+ const ADD_PROJECT_VALUE = "add-project";
+ 
+@@ -82,6 +88,7 @@ export function DraftHeroHeadline({
+   activeProjectTitle,
+ }: DraftHeroHeadlineProps) {
+   const gt = useGT();
++  const matePhrase = useMateHeroPhrase();
+   const projects = useProjects();
+   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+   const { environments } = useEnvironments();
+@@ -167,7 +174,12 @@ export function DraftHeroHeadline({
+     if (!moveDraftToProject(draftId, project)) {
+       const projectRef = scopeProjectRef(project.environmentId, project.id);
+       const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
+-      return group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
++      carryMateHeroPhrase(matePhrase);
++      const opened = group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
++      void opened.then((result) => {
++        if (result === null) forgetCarriedMateHeroPhrase(matePhrase);
++      });
++      return opened;
+     }
+   };
+   const startScratch = async (): Promise<boolean> => {
+@@ -250,14 +262,18 @@ export function DraftHeroHeadline({
+ 
+   return (
+     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
++      {(hasResolvedProject && !isScratchDraft) || isScratchDraft ? <MateHeroMate /> : null}
+       {hasResolvedProject && !isScratchDraft ? (
+-        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
++        <DraftHeroProjectHeading
++          projectName={resolvedProjectTitle ?? gt`Choose a project`}
++          phrase={matePhrase}
++        >
+           {projectSelector}
+         </DraftHeroProjectHeading>
+       ) : (
+         <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
+           {isScratchDraft ? (
+-            <T>What should we work on?</T>
++            matePhrase.plain
+           ) : canChooseProject ? (
+             <T>
+               <Var>{projectSelector}</Var> to start
+diff --git a/apps/web/src/components/chat/DraftHeroProjectHeading.tsx b/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
+index 4b71e41cbf47b18b9ff3f6a1027193ffd90b12f1..6c24f350d000fa916682d83fd3ab802249d89c03 100644
+--- a/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
++++ b/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
+@@ -1,25 +1,21 @@
+-import { useGT } from "gt-react";
+ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+ 
+ import { observeResize } from "~/lib/observeResize";
+-
+-const PROJECT_SLOT = "\uE000";
++import type { MateHeroPhrase } from "~/yerba/mate-hero/mateHero";
+ 
+ export function DraftHeroProjectHeading({
+   children,
+   projectName,
++  phrase,
+ }: {
+   children: ReactNode;
+   projectName: string;
++  phrase: MateHeroPhrase;
+ }) {
+-  const gt = useGT();
+-  // One sentence for translators; the layout places the project picker at the placeholder.
++  // The layout places the project picker where the phrase names the project.
+   // The flex gap stands in for the space before it; the suffix keeps its own leading space.
+-  const [before = "", after = ""] = gt`What should we build in ${{ project: PROJECT_SLOT }}?`.split(
+-    PROJECT_SLOT,
+-  );
+-  const buildIn = before.trim();
+-  const buildInSuffix = after.trimEnd();
++  const buildIn = phrase.before;
++  const buildInSuffix = phrase.after;
+   const containerRef = useRef<HTMLDivElement>(null);
+   const inlineRef = useRef<HTMLSpanElement>(null);
+   const [fitsInline, setFitsInline] = useState(false);
+@@ -59,9 +55,7 @@ export function DraftHeroProjectHeading({
+       </span>
+       <h1 className="flex w-full flex-col items-center justify-center gap-2 text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl lg:group-data-[inline=true]/draft-hero:flex-row">
+         <span className="max-w-full lg:group-data-[inline=true]/draft-hero:shrink-0 [@media(max-height:28rem)]:sr-only">
+-          <span className="lg:group-data-[inline=true]/draft-hero:hidden">
+-            {gt`What should we build?`}
+-          </span>
++          <span className="lg:group-data-[inline=true]/draft-hero:hidden">{phrase.short}</span>
+           <span className="hidden lg:group-data-[inline=true]/draft-hero:inline">{buildIn}</span>
+         </span>
+         <span className="flex min-w-0 max-w-full items-baseline justify-center text-base tracking-normal lg:group-data-[inline=true]/draft-hero:text-3xl lg:group-data-[inline=true]/draft-hero:tracking-tight">
