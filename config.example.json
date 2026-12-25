@@ -3,7 +3,9 @@
     "spaces-bar",
     "open-in-repo",
     "compact-status",
-    "scoped-new-thread"
+    "scoped-new-thread",
+    "mate-hero",
+    "mate-thinking"
   ],
   "barStyle": "marks",
   "barDrag": "scroll",
