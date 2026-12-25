@@ -9,9 +9,9 @@ By [ValenFelizia](https://github.com/ValenFelizia).
 ## What changes
 
 - The mate shows above the heading with a project and above the one without a project.
-- The heading takes one of six phrases, such as "Water's ready. What are we building in Aurora?". It stays put while you type or pick a project, and changes the next time you open **New thread**.
+- The heading takes one of six phrases, such as "Water's ready. What are we building in Aurora?". It stays put while you type, pick a project or go straight to another new thread, and changes when you come back to **New thread** later.
 - Each phrase keeps a shorter form for the stacked layout on narrow windows, and the project picker still sits inline in the sentence when there is room.
-- On short windows the mate hides with the compact heading. It does not show on **Add a project to start** or on the triage hero.
+- On windows less than 672 px tall the mate hides, so it never reaches the header. It does not show on **Add a project to start** or on the triage hero.
 - With `prefers-reduced-motion` there is no steam.
 
 There is nothing to configure.

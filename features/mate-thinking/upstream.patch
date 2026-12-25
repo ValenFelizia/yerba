@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
-index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c86f63e4ab 100644
+index 201d48828671c7db8969f4a14eaa4a2d72c487f8..c5ba0a43dc06e742e927956d62f3538d634e8056 100644
 --- a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
 @@ -39,6 +39,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -10,32 +10,24 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c8
  import { type TimestampFormat } from "@t3tools/contracts/settings";
  import {
    TimelineRowCtx,
-@@ -512,17 +513,29 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
+@@ -512,17 +513,19 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
    if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
    // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
    const live = ctx.pendingApprovals.size === 0;
-+  const bareThinking =
-+    live &&
-+    providerStarting === null &&
-+    providerStartingLabel === null &&
-+    row.label == null &&
-+    liveAnswerPreview == null;
++  const status =
++    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
++    row.label ??
++    liveAnswerPreview;
++  const bareThinking = live && providerStarting === null && status == null;
    const activity = (
      <LiveActivityRow
-       label={
+-      label={
 -        (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
 -        row.label ??
 -        liveAnswerPreview ??
 -        gt`Thinking`
-+        bareThinking ? (
-+          <MateThinkingPhrase />
-+        ) : (
-+          ((providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-+          row.label ??
-+          liveAnswerPreview ??
-+          gt`Thinking`)
-+        )
-       }
+-      }
++      label={bareThinking ? <MateThinkingPhrase /> : (status ?? gt`Thinking`)}
        iconName="brain"
        iconNode={
 -        providerStarting === null ? undefined : (
@@ -45,7 +37,7 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c8
            <ProviderStartingIcon
              environmentId={ctx.activeThreadEnvironmentId ?? null}
              instanceId={providerStarting.instanceId}
-@@ -697,6 +710,9 @@ export function LiveWorkEntryTimelineRow({
+@@ -697,6 +700,9 @@ export function LiveWorkEntryTimelineRow({
        ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
        : "";
    const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
@@ -55,7 +47,7 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c8
  
    return (
      <button
-@@ -741,7 +757,9 @@ export function LiveWorkEntryTimelineRow({
+@@ -741,7 +747,9 @@ export function LiveWorkEntryTimelineRow({
        ) : null}
        <LiveActivityRow
          label={
@@ -66,7 +58,7 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c8
              row.active ? (
                gt`Thinking`
              ) : (
-@@ -766,6 +784,7 @@ export function LiveWorkEntryTimelineRow({
+@@ -766,6 +774,7 @@ export function LiveWorkEntryTimelineRow({
            )
          }
          iconName={workEntryIconName(row.entry)}

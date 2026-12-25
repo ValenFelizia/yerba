@@ -1,6 +1,8 @@
 /* Steam above the mate: two short strokes that rise and fade in turn. */
 .yerba-mate-steam path {
   animation: yerba-mate-steam 1.8s ease-in-out infinite;
+  /* T3 Code pauses its own animations this way while a row is off screen. */
+  animation-play-state: var(--visible-animation-state, running);
 }
 
 .yerba-mate-steam path:nth-child(2) {
