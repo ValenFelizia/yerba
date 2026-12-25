@@ -1,9 +1,12 @@
 /* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { EllipsisIcon, FolderIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
+  useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -14,8 +17,13 @@ import {
 import type { ContextMenuItem } from "@t3tools/contracts";
 
 import { contextMenuSourceOf } from "~/contextMenuSource";
+import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { getLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
+import { isEditableFocused } from "~/lib/editableFocus";
+import { isTerminalFocused } from "~/lib/terminalFocus";
 import { cn, randomUUID } from "~/lib/utils";
+import { isModelPickerOpen } from "~/modelPickerVisibility";
+import { blockConfirmationShortcut, isInsideKeybindingCapture } from "~/shortcuts/dispatcher";
 import { readLocalApi } from "~/localApi";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import {
@@ -95,6 +103,13 @@ import {
   type LocalBarStyle,
 } from "../localConfig";
 import { GlowTile } from "./GlowTile";
+import {
+  SPACE_SHORTCUT_IGNORED_SELECTOR,
+  SPACE_SHORTCUT_OPEN_MODAL_SELECTOR,
+  spaceShortcutDigit,
+  spaceShortcutLabel,
+  spaceShortcutTargets,
+} from "./spaceShortcuts";
 import { StatusGlyph, StatusTile } from "./StatusTile";
 import { countStatuses, entriesOf, topMark } from "./statusEntries";
 import type { SpacesBarState } from "./useSpacesBar";
@@ -744,6 +759,54 @@ export function SpacesBar({
     onSetProjectScopeKeys([group.projectKey]);
   }
 
+  const isMac = isMacPlatform(navigator.platform);
+  const shortcutTargets = spaceShortcutTargets(bar);
+  const spaceShortcuts = new Map<string, string>();
+  const projectShortcuts = new Map<string, string>();
+  shortcutTargets.forEach((target, index) => {
+    const label = spaceShortcutLabel(index + 1, isMac);
+    if (target.kind === "space") spaceShortcuts.set(target.space.id, label);
+    else projectShortcuts.set(target.group.projectKey, label);
+  });
+
+  const onShortcutKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      dialogOpen ||
+      isTerminalFocused() ||
+      isCommandPaletteOpen() ||
+      isModelPickerOpen() ||
+      isInsideKeybindingCapture(event.target) ||
+      document.querySelector(SPACE_SHORTCUT_OPEN_MODAL_SELECTOR) !== null ||
+      (event.target instanceof Element &&
+        event.target.closest(SPACE_SHORTCUT_IGNORED_SELECTOR) !== null)
+    ) {
+      return;
+    }
+    const digit = spaceShortcutDigit(event, {
+      isMac: isMacPlatform(navigator.platform),
+      editableFocused: isEditableFocused(event.target),
+    });
+    if (digit === null || blockConfirmationShortcut(event)) return;
+    if (digit === 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSetProjectScopeKeys([]);
+      return;
+    }
+    const target = shortcutTargets[digit - 1];
+    if (target === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (target.kind === "space") selectSpace(target.space);
+    else pickProject(target.group);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens on window in the bubble phase for Alt+digit space shortcuts
+  useEffect(() => {
+    window.addEventListener("keydown", onShortcutKeyDown);
+    return () => window.removeEventListener("keydown", onShortcutKeyDown);
+  }, []);
+
   async function openMenu(
     event: ReactMouseEvent,
     items: readonly ContextMenuItem[],
@@ -855,6 +918,7 @@ export function SpacesBar({
       <Tile
         key={space.id}
         name={space.name}
+        shortcut={spaceShortcuts.get(space.id) ?? null}
         statuses={countStatuses(entriesOf(entries, space.groups))}
         selected={selected}
         showName={visiting && !open}
@@ -892,6 +956,7 @@ export function SpacesBar({
       <Tile
         key={key}
         name={tileName(group, scopeGroups)}
+        shortcut={projectShortcuts.get(key) ?? null}
         statuses={countStatuses(projectEntries)}
         selected={selected}
         // The list below already shows the threads of a chosen project.
@@ -959,6 +1024,7 @@ export function SpacesBar({
       >
         <Tile
           name={gt`All projects`}
+          shortcut={spaceShortcutLabel(0, isMac)}
           statuses={countStatuses(entries)}
           selected={currentScopeKeys.length === 0}
           // The rest of the bar already says it, project by project.

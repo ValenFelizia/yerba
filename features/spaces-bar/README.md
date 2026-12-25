@@ -57,6 +57,8 @@ Click a space to list only its threads. It opens to show its projects beside it,
 | Right-click a space | Hides or edits it |
 | Scroll over the row, or drag it | Moves through the tiles that don't fit |
 
+**Alt+1** to **Alt+9** filter by the space or project in that position of the bar, and **Alt+0** goes back to all projects (**⌥** on macOS). Hover a tile to see its key. These shortcuts also work while typing in the composer, and leave AltGr, the numeric keypad, menus and dialogs alone.
+
 The bar shows spaces, and only the open one shows its projects. To see every project instead, choose **⋯ → Projects**. Without any spaces, the bar always shows projects.
 
 ## Dragging
