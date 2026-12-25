@@ -1,12 +1,20 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  threadFollowsConnection,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import { useShallow } from "zustand/react/shallow";
 
 import { resolveThreadLastVisitedAt, useSnoozeWakeClock } from "~/components/Sidebar.logic";
 import { resolveSidebarThreadStatus } from "~/components/sidebar/SidebarThreadRow";
+import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { threadTriagePermitted } from "~/state/use-orchestration-command";
+import { useThreadPopoutStore } from "~/threadPopoutStore";
 import { useUiStateStore } from "~/uiStateStore";
 
 type ThreadStatus = NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
@@ -128,11 +136,86 @@ export function useThreadStatusEntries(
   });
 }
 
-/** Entries of the given projects. Null means every project. */
-export function entriesOf(
+export interface SettleCandidate {
+  readonly threadKey: string;
+  readonly projectRefKey: string;
+}
+
+/**
+ * Finished threads whose result was already opened, that nothing holds: no status entry (which
+ * snoozed ones have), pin, plan to approve, running work or pull request watch. Settling ends
+ * running work and watches, and Undo does not bring those back.
+ */
+function resolveSettleCandidates(input: {
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly entries: readonly ThreadStatusEntry[];
+  readonly delegatedUnderParent: ReadonlySet<string>;
+  readonly localLastVisitedAtById: Readonly<Record<string, string>>;
+  readonly serverConfigs: ReadonlyMap<EnvironmentId, unknown>;
+}): readonly SettleCandidate[] {
+  const entryKeys = new Set(input.entries.map((entry) => entry.threadKey));
+  const candidates: SettleCandidate[] = [];
+  for (const thread of filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  })) {
+    const threadKey = threadKeyOf(thread);
+    if (thread.pinnedAt != null || thread.settledOverride === "settled") continue;
+    if (entryKeys.has(threadKey)) continue;
+    // Working threads have no entry while their machine is out of reach: it hides their status.
+    if (threadFollowsConnection(thread) || thread.pendingBackgroundTasks.length > 0) continue;
+    if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan) continue;
+    if (!input.serverConfigs.has(thread.environmentId)) continue;
+    if (!threadTriagePermitted(thread.environmentId)) continue;
+    const run = thread.latestRun;
+    if (run?.status !== "completed" || run.completedAt === null) continue;
+    const visitedAt = resolveThreadLastVisitedAt(
+      thread.lastVisitedAt,
+      input.localLastVisitedAtById[threadKey],
+    );
+    // Without a valid visit and completion time this is false, and the thread stays.
+    if (!(Date.parse(visitedAt ?? "") >= Date.parse(run.completedAt))) continue;
+    candidates.push({ threadKey, projectRefKey: `${thread.environmentId}:${thread.projectId}` });
+  }
+  return candidates;
+}
+
+// A hook of its own for the same reason as `useThreadStatusEntries`.
+export function useSettleCandidates(
+  threads: readonly EnvironmentThreadShell[],
   entries: readonly ThreadStatusEntry[],
+  delegatedUnderParent: ReadonlySet<string>,
+  serverConfigs: ReadonlyMap<EnvironmentId, unknown>,
+): readonly SettleCandidate[] {
+  const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  return resolveSettleCandidates({
+    threads,
+    entries,
+    delegatedUnderParent,
+    localLastVisitedAtById,
+    serverConfigs,
+  });
+}
+
+/** Threads the user has in hand: open in any window, or with an unsent message. */
+export function useThreadKeysInHand(activeThreadKey: string | null): ReadonlySet<string> {
+  const popouts = useThreadPopoutStore((state) => state.popouts);
+  const draftKeys = useComposerDraftStore(
+    useShallow(({ draftsByThreadKey }) =>
+      Object.keys(draftsByThreadKey).filter((key) =>
+        composerDraftHasUserContent(draftsByThreadKey[key]),
+      ),
+    ),
+  );
+  const keys = new Set([...popouts.map((popout) => popout.key), ...draftKeys]);
+  if (activeThreadKey !== null) keys.add(activeThreadKey);
+  return keys;
+}
+
+/** Entries of the given projects. Null means every project. */
+export function entriesOf<T extends { readonly projectRefKey: string }>(
+  entries: readonly T[],
   groups: readonly SidebarProjectSnapshot[] | null,
-): readonly ThreadStatusEntry[] {
+): readonly T[] {
   if (groups === null) return entries;
   const refKeys = new Set(
     groups.flatMap((group) =>

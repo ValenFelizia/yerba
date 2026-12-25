@@ -1,4 +1,5 @@
 import "~/index.css";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
@@ -10,11 +11,14 @@ import { useCommandPalettePopupMount } from "~/commandPaletteStore";
 import { dismissContextMenu } from "~/contextMenuFallback";
 import { SidebarProvider } from "~/components/ui/sidebar";
 import { SharedTooltipProvider } from "~/components/ui/shared-tooltip";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { registerModelPickerContent } from "~/modelPickerVisibility";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { makeThreadFixture } from "~/test-fixtures";
+import { type ThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
 import { act, render } from "../../../test/render";
 import { SpacesBar } from "./SpacesBar";
+import { threadKeyOf } from "./statusEntries";
 import { useSpacesBar } from "./useSpacesBar";
 
 vi.mock("../localConfig", () => ({
@@ -70,6 +74,7 @@ const runtime = (status: string, lastErrorClass?: string) =>
   ({ status, lastErrorClass }) as unknown as EnvironmentThreadShell["runtime"];
 const input = { hasPendingUserInput: true };
 const NO_DELEGATES: ReadonlySet<string> = new Set();
+const LOADED_CONFIGS = new Map([[environmentId, {}]]);
 
 const openSettings = vi.fn();
 const projectActions = {
@@ -84,15 +89,20 @@ function Harness(props: {
   barDrag?: "scroll" | "reorder";
   groups: readonly SidebarProjectSnapshot[];
   threads?: readonly EnvironmentThreadShell[];
+  initialScope?: readonly string[];
+  activeThreadKey?: string | null;
+  onSettleThreads?: (threadKeys: readonly string[]) => void;
   sharedTooltip?: boolean;
   extra?: ReactNode;
 }) {
-  const [scope, setScope] = useState<readonly string[]>([]);
+  const [scope, setScope] = useState<readonly string[]>(props.initialScope ?? []);
   const state = useSpacesBar({
     scopeGroups: props.groups,
     projectScopeKeys: scope,
     threads: props.threads ?? [],
     delegatedUnderParent: NO_DELEGATES,
+    activeThreadKey: props.activeThreadKey ?? null,
+    serverConfigs: LOADED_CONFIGS,
   });
   const content = (
     <>
@@ -109,6 +119,7 @@ function Harness(props: {
           }
           onOpenProjectSettings={openSettings}
           projectActions={projectActions}
+          onSettleThreads={props.onSettleThreads ?? vi.fn()}
           {...(props.barStyle ? { barStyle: props.barStyle } : {})}
           {...(props.barDrag ? { barDrag: props.barDrag } : {})}
           onOpenAddProject={vi.fn()}
@@ -179,6 +190,7 @@ const rightClick = (name: RegExp) => userEvent.click(button(name), { button: "ri
 
 beforeEach(() => {
   localStorage.clear();
+  useThreadPopoutStore.setState({ popouts: [] });
   vi.clearAllMocks();
   // A test that opens a context menu without choosing an item must not leak it into the next one.
   dismissContextMenu();
@@ -512,6 +524,158 @@ describe("SpacesBar", () => {
     expect(shown(/^notes/)).toEqual(["failed", "snoozed"]);
   });
 
+  it("settles only finished opened threads in scope, and hides the item at zero", async () => {
+    const finished = {
+      latestRun: { status: "completed", completedAt: "2026-01-02T00:00:00.000Z" },
+      lastVisitedAt: "2026-01-03T00:00:00.000Z",
+    } as Partial<EnvironmentThreadShell>;
+    const open = thread("api", "open", finished);
+    const drafted = thread("web", "drafted", finished);
+    const poppedOut = thread("web", "popped-out", finished);
+    useComposerDraftStore
+      .getState()
+      .setPrompt(scopeThreadRef(drafted.environmentId, drafted.id), "half a follow-up");
+    useThreadPopoutStore.setState({
+      popouts: [{ key: threadKeyOf(poppedOut) } as unknown as ThreadPopout],
+    });
+    const settled = [
+      thread("web", "done-one", finished),
+      thread("web", "done-two", finished),
+      thread("api", "done", finished),
+      thread("notes", "done", finished),
+    ];
+    const threads = [
+      ...settled,
+      open,
+      thread("web", "pinned", { ...finished, pinnedAt: "2026-01-01T00:00:00.000Z" }),
+      thread("web", "snoozed", {
+        ...finished,
+        snoozedAt: "2026-01-01T00:00:00.000Z",
+        snoozedUntil: "2099-01-01T00:00:00.000Z",
+      }),
+      thread("web", "settled", { ...finished, settledOverride: "settled" }),
+      thread("web", "working", { ...finished, runtime: runtime("running") }),
+      thread("web", "waiting", { ...finished, runtime: runtime("idle") }),
+      thread("web", "failed", { ...finished, runtime: runtime("failed") }),
+      thread("web", "woke", {
+        ...finished,
+        latestRun: {
+          status: "completed",
+          completedAt: "2026-01-01T00:00:00.000Z",
+        } as EnvironmentThreadShell["latestRun"],
+        lastVisitedAt: "2026-01-01T12:00:00.000Z",
+        snoozedAt: "2026-01-01T00:00:00.000Z",
+        snoozedUntil: "2026-01-02T00:00:00.000Z",
+      }),
+      thread("web", "input", { ...finished, hasPendingUserInput: true }),
+      thread("web", "watching-a-pull-request", {
+        ...finished,
+        pendingBackgroundTasks: [
+          { taskId: "pull-request-watch:1", kind: "monitor" },
+        ] as unknown as EnvironmentThreadShell["pendingBackgroundTasks"],
+      }),
+      thread("web", "working-out-of-reach", {
+        ...finished,
+        runtime: runtime("running"),
+        connectionPhase: "offline",
+      }),
+      thread("web", "plan-to-approve", {
+        ...finished,
+        interactionMode: "plan",
+        hasActionableProposedPlan: true,
+      }),
+      thread("web", "in-unloaded-environment", {
+        ...finished,
+        environmentId: EnvironmentId.make("unloaded"),
+      }),
+      drafted,
+      poppedOut,
+      thread("web", "unread", {
+        ...finished,
+        lastVisitedAt: "2026-01-01T00:00:00.000Z",
+      }),
+      thread("web", "never-opened", { ...finished, lastVisitedAt: null }),
+      thread("web", "cancelled", {
+        ...finished,
+        latestRun: {
+          status: "cancelled",
+          completedAt: "2026-01-02T00:00:00.000Z",
+        } as EnvironmentThreadShell["latestRun"],
+      }),
+      thread("web", "never-ran", { lastVisitedAt: "2026-01-03T00:00:00.000Z" }),
+      thread("web", "archived", { ...finished, archivedAt: "2026-01-04T00:00:00.000Z" }),
+      thread("web", "subagent", {
+        ...finished,
+        lineage: {
+          rootThreadId: ThreadId.make("web-subagent"),
+          parentThreadId: ThreadId.make("web-done-one"),
+          relationshipToParent: "subagent",
+        },
+      }),
+      thread("web", "side-chat", {
+        ...finished,
+        lineage: {
+          rootThreadId: ThreadId.make("web-done-one"),
+          parentThreadId: ThreadId.make("web-done-one"),
+          relationshipToParent: null,
+          sideChat: true,
+        },
+      }),
+    ] as EnvironmentThreadShell[];
+    const keysOf = (items: readonly EnvironmentThreadShell[]) => items.map(threadKeyOf).toSorted();
+    {
+      const onSettleThreads = vi.fn();
+      await using _screen = await render(
+        <Harness
+          groups={[group("web"), group("api"), group("notes")]}
+          threads={threads}
+          activeThreadKey={threadKeyOf(open)}
+          onSettleThreads={onSettleThreads}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      const item = page.getByRole("menuitem", { name: /^Settle finished threads/ });
+      await expect.element(item).toBeVisible();
+      expect(item.element().textContent).toContain("4");
+      await userEvent.click(item);
+      await expect.poll(() => onSettleThreads.mock.calls.length).toBe(1);
+      expect([...onSettleThreads.mock.calls[0]![0]].toSorted()).toEqual(keysOf(settled));
+    }
+    {
+      const onSettleThreads = vi.fn();
+      await using _screen = await render(
+        <Harness
+          groups={[group("web"), group("api"), group("notes")]}
+          initialScope={["web"]}
+          threads={threads}
+          activeThreadKey={threadKeyOf(open)}
+          onSettleThreads={onSettleThreads}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      const item = page.getByRole("menuitem", { name: /^Settle finished threads/ });
+      await expect.element(item).toBeVisible();
+      expect(item.element().textContent).toContain("2");
+      await userEvent.click(item);
+      await expect.poll(() => onSettleThreads.mock.calls.length).toBe(1);
+      expect([...onSettleThreads.mock.calls[0]![0]].toSorted()).toEqual(
+        keysOf(settled.slice(0, 2)),
+      );
+    }
+    {
+      await using _screen = await render(
+        <Harness
+          groups={[group("web")]}
+          threads={[thread("web", "pinned", { ...finished, pinnedAt: "2026-01-01T00:00:00.000Z" })]}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      await expect
+        .element(page.getByRole("menuitem", { name: /^Settle finished threads/ }))
+        .not.toBeInTheDocument();
+    }
+  });
+
   it("offers the project's actions on right click, with the counts in the glow style", async () => {
     const groups = [group("notes")];
     const threads = [thread("notes", "one", input), thread("notes", "two", input)];
@@ -591,6 +755,7 @@ describe("SpacesBar", () => {
     await openList();
     await userEvent.keyboard("notes{Enter}");
     await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
     await expect.element(button(/^notes/)).toBeVisible();
     const third = await dispatchKey(document.body, { code: "Digit3", key: "3", altKey: true });
     expect(third.defaultPrevented).toBe(false);
@@ -610,7 +775,9 @@ describe("SpacesBar", () => {
     await openList();
     await userEvent.keyboard("Secret{Enter}");
     await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
     await expect.element(button(/^Secret/)).toBeVisible();
+    (document.activeElement as HTMLElement | null)?.blur();
     // Secret visits without taking a slot, and its tooltip shows no key.
     await commands.resetPointer();
     await userEvent.hover(button(/^Secret/));

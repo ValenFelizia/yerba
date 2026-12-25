@@ -1,7 +1,14 @@
 /* oxlint-disable t3code/no-untranslated-copy -- The copy is English only: T3 Code's catalogs do not cover it. */
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { EllipsisIcon, FolderIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  CheckCheckIcon,
+  EllipsisIcon,
+  FolderIcon,
+  LayersIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
@@ -154,6 +161,7 @@ export interface SpacesBarProps {
   readonly onOpenProjectSettings: (project: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
   readonly projectActions: ProjectActions;
+  readonly onSettleThreads: (threadKeys: readonly string[]) => void;
   readonly onFocus: () => void;
   readonly barStyle?: LocalBarStyle;
   readonly barDrag?: LocalBarDrag;
@@ -356,6 +364,7 @@ export function SpacesBar({
   onOpenProjectSettings,
   onOpenAddProject,
   projectActions,
+  onSettleThreads,
   onFocus,
   barStyle = LOCAL_BAR_STYLE,
   barDrag = LOCAL_BAR_DRAG,
@@ -363,7 +372,7 @@ export function SpacesBar({
   const gt = useGT();
   const glowing = barStyle === "glow";
   const Tile = glowing ? GlowTile : StatusTile;
-  const { entries, pendingCount, pendingOnly, togglePendingOnly } = state;
+  const { entries, pendingCount, pendingOnly, settleFinishedThreadKeys, togglePendingOnly } = state;
   const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
   const [savedSpaces, persistSpaces] = usePersisted(
     SIDEBAR_SPACES_STORAGE_KEY,
@@ -1099,6 +1108,13 @@ export function SpacesBar({
                 <MenuItemLabel>Only pending</MenuItemLabel>
                 <MenuItemDetail>{pendingCount}</MenuItemDetail>
               </MenuCheckboxItem>
+              {settleFinishedThreadKeys.length > 0 ? (
+                <MenuItem onClick={() => onSettleThreads(settleFinishedThreadKeys)}>
+                  <CheckCheckIcon aria-hidden />
+                  <MenuItemLabel>Settle finished threads</MenuItemLabel>
+                  <MenuItemDetail>{settleFinishedThreadKeys.length}</MenuItemDetail>
+                </MenuItem>
+              ) : null}
               <MenuSeparator />
               {bar.spaces.length > 0 ? (
                 <>

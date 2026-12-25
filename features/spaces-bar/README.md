@@ -91,6 +91,21 @@ Choose **⋯ → Only pending** to list just the threads behind the ● mark. Th
 
 <img src="screenshots/pending-only.png" width="320" alt="The pending filter, listing one failed thread and one waiting for input">
 
+## Settle finished threads
+
+Choose **⋯ → Settle finished threads** to settle every thread that finished and whose result you already opened. It follows the selected projects, or covers all of them when none is selected. The number is how many it will settle.
+
+It leaves alone:
+
+- threads that need you: an unread result, a question, an approval, a failure or a plan to approve
+- threads still at work, including a command left running or a pull request being watched
+- pinned and snoozed threads
+- threads open in a window of the app, or with a message you haven't sent
+
+One Undo brings the threads back to the list. If a project has a script that runs when a thread settles, it runs here too, and Undo can't reverse it.
+
+<img src="screenshots/settle-finished.png" width="240" alt="The options menu with Settle finished threads and its count">
+
 ## Create and edit spaces
 
 To create a space, Shift+click the projects you want and choose **⋯ → Save selection as space…**.
