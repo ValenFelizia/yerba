@@ -357,8 +357,7 @@ export function SpacesBar({
   const gt = useGT();
   const glowing = barStyle === "glow";
   const Tile = glowing ? GlowTile : StatusTile;
-  const { entries, pendingCount, pendingOnly, settleFinishedThreadKeys, togglePendingOnly } =
-    state;
+  const { entries, pendingCount, pendingOnly, settleFinishedThreadKeys, togglePendingOnly } = state;
   const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
   const [savedSpaces, persistSpaces] = usePersisted(
     SIDEBAR_SPACES_STORAGE_KEY,

@@ -1,4 +1,5 @@
 import "~/index.css";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { useState } from "react";
@@ -6,8 +7,10 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { SidebarProvider } from "~/components/ui/sidebar";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { makeThreadFixture } from "~/test-fixtures";
+import { type ThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
 import { render } from "../../../test/render";
 import { SpacesBar } from "./SpacesBar";
 import { threadKeyOf } from "./statusEntries";
@@ -66,6 +69,7 @@ const runtime = (status: string, lastErrorClass?: string) =>
   ({ status, lastErrorClass }) as unknown as EnvironmentThreadShell["runtime"];
 const input = { hasPendingUserInput: true };
 const NO_DELEGATES: ReadonlySet<string> = new Set();
+const LOADED_CONFIGS = new Map([[environmentId, {}]]);
 
 const openSettings = vi.fn();
 const projectActions = {
@@ -91,6 +95,7 @@ function Harness(props: {
     threads: props.threads ?? [],
     delegatedUnderParent: NO_DELEGATES,
     activeThreadKey: props.activeThreadKey ?? null,
+    serverConfigs: LOADED_CONFIGS,
   });
   return (
     <SidebarProvider>
@@ -131,6 +136,7 @@ const rightClick = (name: RegExp) => userEvent.click(button(name), { button: "ri
 
 beforeEach(() => {
   localStorage.clear();
+  useThreadPopoutStore.setState({ popouts: [] });
   vi.clearAllMocks();
 });
 
@@ -468,6 +474,14 @@ describe("SpacesBar", () => {
       lastVisitedAt: "2026-01-03T00:00:00.000Z",
     } as Partial<EnvironmentThreadShell>;
     const open = thread("api", "open", finished);
+    const drafted = thread("web", "drafted", finished);
+    const poppedOut = thread("web", "popped-out", finished);
+    useComposerDraftStore
+      .getState()
+      .setPrompt(scopeThreadRef(drafted.environmentId, drafted.id), "half a follow-up");
+    useThreadPopoutStore.setState({
+      popouts: [{ key: threadKeyOf(poppedOut) } as unknown as ThreadPopout],
+    });
     const settled = [
       thread("web", "done-one", finished),
       thread("web", "done-two", finished),
@@ -487,7 +501,6 @@ describe("SpacesBar", () => {
       thread("web", "working", { ...finished, runtime: runtime("running") }),
       thread("web", "waiting", { ...finished, runtime: runtime("idle") }),
       thread("web", "failed", { ...finished, runtime: runtime("failed") }),
-      thread("web", "limited", { ...finished, runtime: runtime("failed", "usage_limit") }),
       thread("web", "woke", {
         ...finished,
         latestRun: {
@@ -499,8 +512,28 @@ describe("SpacesBar", () => {
         snoozedUntil: "2026-01-02T00:00:00.000Z",
       }),
       thread("web", "input", { ...finished, hasPendingUserInput: true }),
-      thread("web", "approval", { ...finished, hasPendingApprovals: true }),
-      thread("web", "subagent-request", { ...finished, pendingSubagentRequest: "approval" }),
+      thread("web", "watching-a-pull-request", {
+        ...finished,
+        pendingBackgroundTasks: [
+          { taskId: "pull-request-watch:1", kind: "monitor" },
+        ] as unknown as EnvironmentThreadShell["pendingBackgroundTasks"],
+      }),
+      thread("web", "working-out-of-reach", {
+        ...finished,
+        runtime: runtime("running"),
+        connectionPhase: "offline",
+      }),
+      thread("web", "plan-to-approve", {
+        ...finished,
+        interactionMode: "plan",
+        hasActionableProposedPlan: true,
+      }),
+      thread("web", "in-unloaded-environment", {
+        ...finished,
+        environmentId: EnvironmentId.make("unloaded"),
+      }),
+      drafted,
+      poppedOut,
       thread("web", "unread", {
         ...finished,
         lastVisitedAt: "2026-01-01T00:00:00.000Z",
@@ -533,8 +566,7 @@ describe("SpacesBar", () => {
         },
       }),
     ] as EnvironmentThreadShell[];
-    const keysOf = (items: readonly EnvironmentThreadShell[]) =>
-      items.map(threadKeyOf).toSorted();
+    const keysOf = (items: readonly EnvironmentThreadShell[]) => items.map(threadKeyOf).toSorted();
     {
       const onSettleThreads = vi.fn();
       await using _screen = await render(

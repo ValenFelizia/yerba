@@ -1,13 +1,14 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useState } from "react";
 
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import {
   entriesOf,
   pendingThreadKeys,
-  resolveSettleFinishedThreadKeys,
   threadKeyOf,
-  useLocalLastVisitedAtById,
+  useSettleCandidates,
+  useThreadKeysInHand,
   useThreadStatusEntries,
   type ThreadStatusEntry,
 } from "./statusEntries";
@@ -30,11 +31,19 @@ export function useSpacesBar(input: {
   readonly projectScopeKeys: readonly string[];
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly activeThreadKey?: string | null | undefined;
+  readonly activeThreadKey: string | null;
+  /** The environments whose config loaded: only they can settle. */
+  readonly serverConfigs: ReadonlyMap<EnvironmentId, unknown>;
 }): SpacesBarState {
   const { scopeGroups, projectScopeKeys, threads } = input;
   const entries = useThreadStatusEntries(threads, input.delegatedUnderParent);
-  const localLastVisitedAtById = useLocalLastVisitedAtById();
+  const settleCandidates = useSettleCandidates(
+    threads,
+    entries,
+    input.delegatedUnderParent,
+    input.serverConfigs,
+  );
+  const inHand = useThreadKeysInHand(input.activeThreadKey);
   const [filteredScope, setFilteredScope] = useState<string | null>(null);
   const scope = JSON.stringify([...new Set(projectScopeKeys)].toSorted());
   const scopedGroups =
@@ -42,14 +51,9 @@ export function useSpacesBar(input: {
       ? null
       : scopeGroups.filter((group) => projectScopeKeys.includes(group.projectKey));
   const pending = pendingThreadKeys(entriesOf(entries, scopedGroups));
-  const settleFinishedThreadKeys = resolveSettleFinishedThreadKeys({
-    threads,
-    entries,
-    delegatedUnderParent: input.delegatedUnderParent,
-    localLastVisitedAtById,
-    groups: scopedGroups,
-    activeThreadKey: input.activeThreadKey ?? null,
-  });
+  const settleFinishedThreadKeys = entriesOf(settleCandidates, scopedGroups)
+    .map((candidate) => candidate.threadKey)
+    .filter((key) => !inHand.has(key));
   // Changing the scope or resolving the last pending thread ends the filter.
   const pendingOnly = filteredScope === scope && pending.size > 0;
   if (filteredScope !== null && !pendingOnly) setFilteredScope(null);

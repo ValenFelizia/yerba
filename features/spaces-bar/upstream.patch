@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582eab4c6f5 100644
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0ca4bf26c2373a3c8545f52f96794907868e0a7f 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -11,7 +11,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582
  import {
    composerDraftHasUserContent,
    DraftId,
-@@ -1284,6 +1286,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1284,6 +1286,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    });
    const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
    const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
@@ -21,11 +21,12 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582
 +    threads: listedThreads,
 +    delegatedUnderParent,
 +    activeThreadKey: routeRowThreadKey ?? routeThreadKey,
++    serverConfigs,
 +  });
    const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
      const keys = filterSidebarProjectScopeKeysByEnvironment({
        groups: projectGroups,
-@@ -1494,7 +1503,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1494,7 +1504,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      serverConfigs,
      connectedEnvironmentIds,
      optimisticDrop,
@@ -34,7 +35,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582
      delegatedUnderParent,
      routeRowThreadKey,
      departingThreadKey,
-@@ -1645,7 +1654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1645,7 +1655,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    );
    // Draft rows sit above the threads, so jumps and traversal reach them first.
    // Search hides them, so they drop out while it is open.
@@ -43,7 +44,26 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582
    const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
    const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
    const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-@@ -1970,7 +1979,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1932,13 +1942,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+         stayOnRouteThread(threadKey);
+         if (!isAtomCommandInterrupted(result)) {
+           const error = squashAtomCommandFailure(result);
+-          toastManager.add(
+-            stackedThreadToast({
++          toastManager.add({
++            ...stackedThreadToast({
+               type: "error",
+               title: gt`Failed to settle thread`,
+               description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+             }),
+-          );
++            // Threads settled together share one toast, or a dropped connection stacks one each.
++            ...(opts.coSettlingKeys ? { id: "settle-threads-failed" } : {}),
++          });
+         }
+         return;
+       }
+@@ -1970,7 +1982,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const settleThreads = (threadKeys: readonly string[]) => {
      const coSettlingKeys = new Set(threadKeys);
      for (const threadKey of threadKeys) {
@@ -54,7 +74,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582
        if (!thread || thread.settledOverride === "settled") continue;
        attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
      }
-@@ -3794,6 +3805,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3794,6 +3808,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                activeSearchResultIndex={activeSearchResultIndex}
                onClearSearch={clearThreadSearch}
              />
