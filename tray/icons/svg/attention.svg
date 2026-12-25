@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>yerba tray icon: attention</title>
+  <defs><clipPath id="gourd"><ellipse cx="27" cy="42" rx="23" ry="19"/></clipPath></defs>
+  <!-- dark outline: keeps the pale metal readable on light taskbars -->
+  <g fill="#231710" stroke="#231710" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="27" cy="42" rx="23" ry="19"/>
+    <ellipse cx="27" cy="26" rx="18" ry="5.5"/>
+    <path d="M34 26 50 7h8" fill="none" stroke-width="10"/>
+  </g>
+  <!-- gourd -->
+  <ellipse cx="27" cy="42" rx="23" ry="19" fill="#B4692F"/>
+  <ellipse cx="27" cy="60" rx="26" ry="11" fill="#94511F" clip-path="url(#gourd)"/>
+  <!-- metal rim and yerba -->
+  <ellipse cx="27" cy="26" rx="18" ry="5.5" fill="#DCE4EC"/>
+  <ellipse cx="27" cy="26" rx="13.5" ry="3.4" fill="#5E8C31"/>
+  <!-- bombilla (metal straw) with its bent mouthpiece -->
+  <path d="M34 26 50 7h8" fill="none" stroke="#DCE4EC" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- badge -->
+  <circle cx="49" cy="48" r="14.5" fill="#231710"/>
+  <circle cx="49" cy="48" r="11.5" fill="#FFB224"/>
+</svg>
