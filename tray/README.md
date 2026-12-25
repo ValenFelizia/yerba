@@ -4,7 +4,7 @@ A small tray app for Windows and Linux. Its icon is a mate that tells whether a 
 
 ![Thread Status panel](panel/screenshots/panel.png)
 
-It only views and opens. It never changes anything in T3 Code.
+It only views and opens threads. It can also [update yerba](#update-yerba) when you ask.
 
 | Icon | Meaning |
 | --- | --- |
@@ -15,6 +15,18 @@ It only views and opens. It never changes anything in T3 Code.
 | Grey mate | T3 Code is closed, or its threads cannot be read |
 
 On Windows, click the icon to open or close the panel and right click it for the menu. On Linux the icon only has a menu: choose **Show threads**. Esc or a click outside closes the panel. Starting the app again opens the panel too.
+
+## Update yerba
+
+The button at the top of the panel, or **Update yerba** in the menu, runs `node yerba.mjs update` in the background. You can close the panel meanwhile. Quitting the app stops the update.
+
+When T3 Code moves to a version that yerba was not built for, the panel says so and offers **Rebuild**. It never rebuilds without a click. At the end it lists the features that were left out and why. After a T3 Code update, choose the folder again in **View → Use Custom Frontend…**: the panel shows its path. Otherwise T3 Code reloads by itself.
+
+It needs what `yerba.mjs` needs, `node` and `vp` in the `PATH`. It finds your yerba folder in this order:
+
+1. `YERBA_REPO`, if you set it.
+2. The folder of the last build. Builds from before this feature did not record it, so run `node yerba.mjs build` once.
+3. The repo the app itself runs from, with `cargo run`.
 
 ## What it can read
 
@@ -50,7 +62,7 @@ cargo run
 
 Run `npm run build` in `tray/panel` again after you change the panel. To work on the panel alone, `npm run dev` there shows it in a browser with invented threads.
 
-In a debug build, set `YERBA_TRAY_DRY_RUN=1` to print icon changes and the links it would open, without opening them.
+In a debug build, set `YERBA_TRAY_DRY_RUN=1` to print icon changes, the links it would open and the updates it would run, without doing either.
 
 ## Build an installer
 
@@ -89,7 +101,7 @@ Nobody has used it on a Linux desktop yet. Please say which distribution, deskto
 | Folder | What it is |
 | --- | --- |
 | [`app`](app) | The Tauri app: tray icon, window and links |
-| [`core`](core/README.md) | The connection to T3 Code and the status of each thread |
+| [`core`](core/README.md) | The connection to T3 Code and the status of each thread, and yerba's update |
 | [`panel`](panel/README.md) | The page inside the window |
 | [`icons`](icons/README.md) | The mate |
 

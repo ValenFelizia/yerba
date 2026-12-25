@@ -35,6 +35,12 @@ let _ = core.await;
 
 It asks T3 Code's own `t3` command for a session that can only read threads and lasts 12 hours. The token stays in memory and goes only to `127.0.0.1`, after checking that the server's process runs as this user and names the environment of this data folder. If the app is killed, the token expires on its own.
 
+## Updating yerba
+
+`Updater` compares T3 Code's version with the one in `yerba.json`, and runs `node yerba.mjs update` when `update()` is called. Only one update runs at a time, and dropping its future ends every process it started. `subscribe()` gives the versions, the current step and the result.
+
+While T3 Code is closed, the only version left on disk can be one release behind. An older one there counts as the built version, so it neither asks for a rebuild nor builds for the old release.
+
 ## Statuses
 
 `src/status.rs` follows T3 Code v0.1.17, and each function names the one it comes from. When a new T3 Code release changes those functions, change these too.
@@ -50,4 +56,4 @@ It sees only the T3 Code server on this machine, so it does not know about:
 cargo test
 ```
 
-They cover the status rules, and what happens to the token with a fake server and a fake `t3`. The status logic starts from T3 Code and [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both MIT. See [LICENSE](../../LICENSE).
+They cover the status rules, and what happens to the token with a fake server and a fake `t3`. The update runs a fake `yerba.mjs`, so they need `node`. The status logic starts from T3 Code and [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both MIT. See [LICENSE](../../LICENSE).

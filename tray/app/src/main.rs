@@ -1,5 +1,5 @@
 //! The tray icon and the panel's window. Threads come from `yerba-tray-core`, which also keeps
-//! the token; the webview only gets a `PanelState`.
+//! the token; the webview only gets a `PanelState` and an `UpdateState`.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use tauri::async_runtime::JoinHandle;
 use tauri::image::Image;
 use tauri::ipc::Channel;
 use tauri::menu::{MenuBuilder, MenuEvent};
@@ -20,7 +21,7 @@ use tauri::{
 };
 use tokio::sync::{oneshot, watch};
 use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
-use yerba_tray_core::{Home, PanelState};
+use yerba_tray_core::{Home, PanelState, UpdateState, Updater};
 
 use icon::{Icon, tooltip};
 use place::{Area, place};
@@ -42,6 +43,9 @@ struct Panel {
     state: watch::Receiver<PanelState>,
     /// The page, once it asked for the state.
     page: Mutex<Option<Channel<PanelState>>>,
+    update_page: Mutex<Option<Channel<UpdateState>>>,
+    /// The last update that was started. It goes on while the panel is hidden.
+    update: Mutex<Option<JoinHandle<()>>>,
     /// In logical pixels, as the page measured it.
     height: Mutex<f64>,
     blurred_at: Mutex<Option<Instant>>,
@@ -59,21 +63,28 @@ fn main() {
         .manage(Panel {
             state,
             page: Mutex::default(),
+            update_page: Mutex::default(),
+            update: Mutex::default(),
             height: Mutex::new(220.0),
             blurred_at: Mutex::default(),
             press_closes: AtomicBool::new(false),
         })
+        .manage(Updater::from_env(Home::from_env()))
         .invoke_handler(tauri::generate_handler![
             subscribe,
+            subscribe_update,
             resize,
             open_thread,
             open_app,
+            update,
+            dismiss_update,
             hide
         ])
         .setup(|app| {
             create_window(app.handle())?;
             create_tray(app.handle())?;
             tauri::async_runtime::spawn(follow(app.handle().clone()));
+            tauri::async_runtime::spawn(follow_update(app.handle().clone()));
             tauri::async_runtime::spawn(quit_on_signal(app.handle().clone()));
             Ok(())
         })
@@ -97,7 +108,20 @@ fn main() {
                 let _ = tray.set_visible(false);
             }
             let _ = stop.send(());
-            let _ = tauri::async_runtime::block_on(async { timeout(STOP_LIMIT, core).await });
+            let update = app.state::<Panel>().update.lock().unwrap().take();
+            if let Some(update) = &update {
+                update.abort();
+            }
+            let _ = tauri::async_runtime::block_on(async {
+                timeout(STOP_LIMIT, async {
+                    // Waits until its processes were told to end.
+                    if let Some(update) = update {
+                        let _ = update.await;
+                    }
+                    let _ = core.await;
+                })
+                .await
+            });
         }
     });
 }
@@ -136,6 +160,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     let menu = menu
         .text("open", "Open T3 Code")
+        .text("update", "Update yerba")
         .separator()
         .text("quit", "Quit")
         .build()?;
@@ -145,6 +170,10 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event: MenuEvent| match event.id().as_ref() {
             "show" => show(app),
             "open" => open_app(app.clone()),
+            "update" => {
+                update(app.clone());
+                show(app);
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -202,6 +231,8 @@ async fn follow(app: AppHandle) {
             }
             (Icon::of(&state), tooltip(&state))
         };
+        // T3 Code restarts to update itself, so its new version comes with a new state.
+        app.state::<Updater>().refresh();
         on_main(&app, |app| {
             if let Some(tray) = app.tray_by_id(TRAY) {
                 let _ = tray.set_tooltip(Some(text));
@@ -220,6 +251,24 @@ async fn follow(app: AppHandle) {
             }
         };
         if changed.is_err() {
+            return;
+        }
+    }
+}
+
+/// Sends every change of the update to the page.
+async fn follow_update(app: AppHandle) {
+    let mut states = app.state::<Updater>().subscribe();
+    loop {
+        {
+            let panel = app.state::<Panel>();
+            let page = panel.update_page.lock().unwrap();
+            let state = states.borrow_and_update();
+            if let Some(page) = &*page {
+                let _ = page.send(state.clone());
+            }
+        }
+        if states.changed().await.is_err() {
             return;
         }
     }
@@ -281,6 +330,7 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
 }
 
 fn show(app: &AppHandle) {
+    app.state::<Updater>().refresh();
     fit(app);
     if let Some(window) = window(app) {
         let _ = window.show();
@@ -376,6 +426,13 @@ fn subscribe(panel: State<Panel>, states: Channel<PanelState>) {
 }
 
 #[tauri::command]
+fn subscribe_update(panel: State<Panel>, updater: State<Updater>, states: Channel<UpdateState>) {
+    let mut page = panel.update_page.lock().unwrap();
+    let _ = states.send(updater.subscribe().borrow().clone());
+    *page = Some(states);
+}
+
+#[tauri::command]
 fn resize(app: AppHandle, height: f64) {
     *app.state::<Panel>().height.lock().unwrap() = height.clamp(1.0, 2000.0);
     fit(&app);
@@ -401,6 +458,29 @@ fn open_app(app: AppHandle) {
     hide(app);
 }
 
+/// Only a click gets here. It does nothing while an update is running.
+#[tauri::command]
+fn update(app: AppHandle) {
+    if dry_run() {
+        eprintln!("update yerba");
+        return;
+    }
+    let panel = app.state::<Panel>();
+    let mut update = panel.update.lock().unwrap();
+    // Replacing the handle of a running update would leave nothing to end it with.
+    if (update.as_ref()).is_none_or(|update| update.inner().is_finished()) {
+        let updater = app.state::<Updater>().inner().clone();
+        *update = Some(tauri::async_runtime::spawn(async move {
+            updater.update().await;
+        }));
+    }
+}
+
+#[tauri::command]
+fn dismiss_update(updater: State<Updater>) {
+    updater.dismiss();
+}
+
 #[tauri::command]
 fn hide(app: AppHandle) {
     if let Some(window) = window(&app) {
@@ -424,7 +504,7 @@ fn open(link: &[&str]) {
     }
 }
 
-/// `YERBA_TRAY_DRY_RUN` prints links and icon changes, and opens nothing. Debug builds only.
+/// `YERBA_TRAY_DRY_RUN` prints links, icon changes and updates, and opens or runs nothing. Debug builds only.
 fn dry_run() -> bool {
     cfg!(debug_assertions) && std::env::var_os("YERBA_TRAY_DRY_RUN").is_some()
 }

@@ -1,10 +1,12 @@
 //! Connects to the T3 Code server on this machine and keeps a [`PanelState`] up to date.
 //!
 //! [`watch`] owns the connection and the token. [`panel_state`] is the pure function that turns
-//! what the server sent, plus the time, into what the panel draws.
+//! what the server sent, plus the time, into what the panel draws. [`Updater`] rebuilds yerba, and
+//! needs neither the connection nor the token.
 
 mod local;
 mod status;
+mod update;
 mod watch;
 
 use jiff::Timestamp;
@@ -12,6 +14,7 @@ use serde::Serialize;
 
 pub use local::Home;
 pub use status::{Project, Shell, Thread, next_wake, panel_state};
+pub use update::{Skipped, UpdateRun, UpdateState, Updater};
 pub use watch::watch;
 
 /// What the panel draws. The JSON form is a contract with `tray/panel`.
