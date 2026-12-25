@@ -85,6 +85,11 @@ button {
   display: none !important;
 }
 
+/* The window follows the panel, so for a moment the panel can be larger than it. */
+html:not([data-host="mock"]) {
+  overflow: hidden;
+}
+
 /* Browser preview only: a desktop backdrop so the panel is not floating on white.
    The Tauri host never sets data-host="mock", so its window stays transparent. */
 html[data-host="mock"] body {

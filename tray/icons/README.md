@@ -21,9 +21,9 @@ The tray icon: a mate (the round Argentine gourd with its metal straw, the bombi
 | `done` | `done-<size>.png` | still | Green dot. A thread finished and is ready to read. |
 | `working-1` … `working-4` | `working-<n>-<size>.png` | 4 frames, loop 1 → 2 → 3 → 4 → 1 | Steam rises from the gourd. |
 | `idle` | `idle-<size>.png` | still | Plain mate. Nothing needs you. |
-| `closed` | `closed-<size>.png` | still | Dimmed grey mate. T3 Code is not running. |
+| `closed` | `closed-<size>.png` | still | Dimmed grey mate. T3 Code is not running, or its threads cannot be read yet. |
 
-The host picks one state. If T3 Code is not running, use `closed`. Otherwise the most urgent wins: **attention**, then **done**, then **working**, then **idle**. Only the working frames animate; pick a frame interval that makes the steam rise smoothly (about 150–250 ms per frame) and stop animating when the icon is not `working`.
+The host picks one state. If there are no live threads to read, use `closed`. Otherwise the most urgent wins: **attention**, then **done**, then **working**, then **idle**. Only the working frames animate; pick a frame interval that makes the steam rise smoothly (about 150–250 ms per frame) and stop animating when the icon is not `working`.
 
 ## Re-render
 

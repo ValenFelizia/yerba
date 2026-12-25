@@ -14,7 +14,7 @@ npm run dev        # browser preview with the mock host
 npm run check      # tsc --noEmit + vite build into dist/
 ```
 
-`npm run dev` opens `?scenario=live` by default. Add `?scenario=` with `live`, `thirty`, `empty`, `closed`, `connecting`, `no-cli`, `rejected` or `protocol` to see each state. In the mock, `html[data-host="mock"]` draws a desktop backdrop around the panel; the Tauri host will leave that attribute off so the window stays transparent around the rounded panel.
+`npm run dev` opens `?scenario=live` by default. Add `?scenario=` with `live`, `thirty`, `empty`, `closed`, `connecting`, `no-cli`, `rejected` or `protocol` to see each state. In the mock, `html[data-host="mock"]` draws a desktop backdrop around the panel; the app leaves that attribute off so the window stays transparent around the rounded panel.
 
 ## Host interface
 
@@ -35,7 +35,7 @@ hide(): void;
 - `emit(state)`: pushes a state, like the Rust side will.
 - `calls`: every `openThread`, `openApp` and `hide` the panel made.
 
-The next PR replaces `createMockHost` in `src/main.ts` with the Tauri host and deletes the mock's backdrop rule. The panel's height changes with its content, so that host must also watch `#panel` with a `ResizeObserver`, resize the window to match and keep it next to the taskbar. The shadow is only drawn in the browser preview.
+`src/tauri.ts` is the host in the app: it forwards those calls to the commands of [`tray/app`](../app). It also watches `#panel` with a `ResizeObserver` so that the window follows the panel's size. `npm run dev` uses the mock and the built page uses Tauri. The shadow is only drawn in the browser preview.
 
 ## How rows look
 
