@@ -133,8 +133,8 @@ export function useLocalLastVisitedAtById(): Readonly<Record<string, string>> {
 }
 
 /**
- * Finished threads whose result was already opened: no status entry, not pinned, not snoozed,
- * not settled, and not the thread open on screen. `groups` null means every project.
+ * Finished threads whose result was already opened: not pinned, not settled, not the one open on
+ * screen, and without a status entry, which snoozed ones have. `groups` null means every project.
  */
 export function resolveSettleFinishedThreadKeys(input: {
   readonly threads: readonly EnvironmentThreadShell[];
@@ -143,9 +143,7 @@ export function resolveSettleFinishedThreadKeys(input: {
   readonly localLastVisitedAtById: Readonly<Record<string, string>>;
   readonly groups: readonly SidebarProjectSnapshot[] | null;
   readonly activeThreadKey: string | null;
-  readonly now?: string;
 }): readonly string[] {
-  const now = input.now ?? new Date().toISOString();
   const entryKeys = new Set(input.entries.map((entry) => entry.threadKey));
   const scopedProjectRefKeys =
     input.groups === null
@@ -168,7 +166,7 @@ export function resolveSettleFinishedThreadKeys(input: {
       continue;
     }
     if (thread.pinnedAt != null || thread.settledOverride === "settled") continue;
-    if (effectiveSnoozed(thread, { now }) || entryKeys.has(threadKey)) continue;
+    if (entryKeys.has(threadKey)) continue;
     const run = thread.latestRun;
     if (run?.status !== "completed" || run.completedAt === null) continue;
     const visitedAt = resolveThreadLastVisitedAt(

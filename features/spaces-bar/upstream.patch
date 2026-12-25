@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..1e3c13dbc3a42c48bf1709b78dd375386505afe1 100644
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..0fe0c11230b10b81c2576338e7efc582eab4c6f5 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -43,17 +43,18 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..1e3c13dbc3a42c48bf1709b78dd37538
    const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
    const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
    const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-@@ -1970,7 +1979,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1970,7 +1979,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const settleThreads = (threadKeys: readonly string[]) => {
      const coSettlingKeys = new Set(threadKeys);
      for (const threadKey of threadKeys) {
 -      const thread = threadByKeyRef.current.get(threadKey);
 +      const ref = parseScopedThreadKey(threadKey);
-+      const thread = threadByKeyRef.current.get(threadKey) ?? (ref === null ? null : readThreadShell(ref));
++      // The spaces bar also settles threads that no row shows, such as those in a closed folder.
++      const thread = threadByKeyRef.current.get(threadKey) ?? (ref && readThreadShell(ref));
        if (!thread || thread.settledOverride === "settled") continue;
        attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
      }
-@@ -3794,6 +3804,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3794,6 +3805,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                activeSearchResultIndex={activeSearchResultIndex}
                onClearSearch={clearThreadSearch}
              />
