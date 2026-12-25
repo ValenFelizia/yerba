@@ -144,7 +144,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event: MenuEvent| match event.id().as_ref() {
             "show" => show(app),
-            "open" => open_app(),
+            "open" => open_app(app.clone()),
             "quit" => app.exit(0),
             _ => {}
         })
