@@ -2,7 +2,8 @@
   "features": [
     "spaces-bar",
     "open-in-repo",
-    "compact-status"
+    "compact-status",
+    "scoped-new-thread"
   ],
   "barStyle": "marks",
   "barDrag": "scroll",

@@ -1,3 +1,5 @@
+<p><img src="docs/yerba.svg" width="96" alt="Yerba mate gourd with metal rim and bombilla"></p>
+
 # yerba
 
 Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop frontend, applied on top of the official release instead of maintained as a fork. By [ValenFelizia](https://github.com/ValenFelizia) and [iledesma08](https://github.com/iledesma08).
@@ -13,6 +15,7 @@ Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop
 | [`spaces-bar`](features/spaces-bar/README.md) | Groups projects into spaces, in one row above the thread list, with a mark on each one that needs you, has finished or is working. A searchable list has everything, including what you hide. |
 | [`open-in-repo`](features/open-in-repo/README.md) | Opens the project's repository on GitHub, GitLab or another host from the thread details. |
 | [`compact-status`](features/compact-status/README.md) | Shows each thread's status as an icon next to its title, so the time stays visible. |
+| [`scoped-new-thread`](features/scoped-new-thread/README.md) | Puts the projects chosen in the sidebar filter first in the New thread picker. |
 
 Each feature has its own README with screenshots.
 
