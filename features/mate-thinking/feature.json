@@ -1,0 +1,10 @@
+{
+  "description": "Shows a steaming mate and rotating mate phrases in place of the bare Thinking row while an agent works.",
+  "authors": [
+    "ValenFelizia"
+  ],
+  "base": "0.1.17",
+  "edits": [
+    "apps/web/src/components/chat/TimelineWorkGroupRows.tsx"
+  ]
+}

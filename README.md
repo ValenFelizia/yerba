@@ -16,6 +16,8 @@ Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop
 | [`open-in-repo`](features/open-in-repo/README.md) | Opens the project's repository on GitHub, GitLab or another host from the thread details. |
 | [`compact-status`](features/compact-status/README.md) | Shows each thread's status as an icon next to its title, so the time stays visible. |
 | [`scoped-new-thread`](features/scoped-new-thread/README.md) | Puts the projects chosen in the sidebar filter first in the New thread picker. |
+| [`mate-hero`](features/mate-hero/README.md) | Puts a steaming mate above the New thread heading, with a different phrase for each draft. |
+| [`mate-thinking`](features/mate-thinking/README.md) | Replaces the bare Thinking row with a tiny steaming mate and rotating mate phrases while an agent works. |
 
 Each feature has its own README with screenshots.
 
@@ -49,7 +51,7 @@ Configuration is optional. Copy `config.example.json` to `config.local.json`, ed
 
 ```json
 {
-  "features": ["spaces-bar", "open-in-repo", "compact-status"],
+  "features": ["spaces-bar", "open-in-repo", "compact-status", "scoped-new-thread", "mate-hero", "mate-thinking"],
   "barStyle": "marks",
   "barDrag": "scroll",
   "spaces": [
