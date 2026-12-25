@@ -2,7 +2,10 @@
   "features": [
     "spaces-bar",
     "open-in-repo",
-    "compact-status"
+    "compact-status",
+    "scoped-new-thread",
+    "mate-hero",
+    "mate-thinking"
   ],
   "barStyle": "marks",
   "barDrag": "scroll",

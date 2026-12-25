@@ -1,0 +1,21 @@
+{
+  "name": "@yerba/tray-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thread Status panel for the yerba tray app. TypeScript draws the panel; the host (tray/app) owns the connection.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

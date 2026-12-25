@@ -1,5 +1,6 @@
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
+import { Kbd } from "~/components/ui/kbd";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import type { StatusCount, StatusMark } from "./statusEntries";
@@ -43,6 +44,8 @@ export function StatusGlyph({ mark, className }: { mark: StatusMark; className?:
 
 export interface StatusTileProps {
   readonly name: string;
+  /** The key that chooses this tile, shown beside its name in the tooltip. */
+  readonly shortcut?: string | null;
   /** The one thing the tile says about its threads. The tooltip has every status. */
   readonly mark: StatusMark | null;
   readonly hint?: string | null;
@@ -86,7 +89,12 @@ export function StatusTile(props: StatusTileProps) {
       }
       label={
         <span className="flex flex-col gap-0.5">
-          <span>{name}</span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0">{name}</span>
+            {props.shortcut ? (
+              <Kbd className="ms-auto shrink-0 whitespace-nowrap">{props.shortcut}</Kbd>
+            ) : null}
+          </span>
           {statuses.map((entry) => (
             <span
               key={entry.status.label}

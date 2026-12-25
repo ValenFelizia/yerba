@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { Kbd } from "~/components/ui/kbd";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import type { StatusCount, StatusKind } from "./statusEntries";
@@ -128,7 +129,12 @@ export function GlowTile(props: StatusTileProps) {
       }
       label={
         <span className="flex flex-col gap-0.5">
-          <span>{name}</span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0">{name}</span>
+            {props.shortcut ? (
+              <Kbd className="ms-auto shrink-0 whitespace-nowrap">{props.shortcut}</Kbd>
+            ) : null}
+          </span>
           <StatusRows statuses={statuses} />
           {props.hint ? <span className="text-muted-foreground">{props.hint}</span> : null}
         </span>

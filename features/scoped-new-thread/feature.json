@@ -1,0 +1,10 @@
+{
+  "description": "Puts the projects chosen in the sidebar filter first in the New thread picker.",
+  "authors": [
+    "ValenFelizia"
+  ],
+  "base": "0.1.17",
+  "edits": [
+    "apps/web/src/components/CommandPalette.tsx"
+  ]
+}

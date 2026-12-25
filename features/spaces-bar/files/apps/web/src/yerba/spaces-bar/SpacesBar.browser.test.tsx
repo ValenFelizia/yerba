@@ -2,16 +2,21 @@ import "~/index.css";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { useState } from "react";
+import { isMacPlatform } from "@t3tools/shared/keybindings";
+import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { commands, page, userEvent } from "vite-plus/test/browser";
 
+import { useCommandPalettePopupMount } from "~/commandPaletteStore";
+import { dismissContextMenu } from "~/contextMenuFallback";
 import { SidebarProvider } from "~/components/ui/sidebar";
+import { SharedTooltipProvider } from "~/components/ui/shared-tooltip";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { registerModelPickerContent } from "~/modelPickerVisibility";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { makeThreadFixture } from "~/test-fixtures";
 import { type ThreadPopout, useThreadPopoutStore } from "~/threadPopoutStore";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 import { SpacesBar } from "./SpacesBar";
 import { threadKeyOf } from "./statusEntries";
 import { useSpacesBar } from "./useSpacesBar";
@@ -87,6 +92,8 @@ function Harness(props: {
   initialScope?: readonly string[];
   activeThreadKey?: string | null;
   onSettleThreads?: (threadKeys: readonly string[]) => void;
+  sharedTooltip?: boolean;
+  extra?: ReactNode;
 }) {
   const [scope, setScope] = useState<readonly string[]>(props.initialScope ?? []);
   const state = useSpacesBar({
@@ -97,8 +104,8 @@ function Harness(props: {
     activeThreadKey: props.activeThreadKey ?? null,
     serverConfigs: LOADED_CONFIGS,
   });
-  return (
-    <SidebarProvider>
+  const content = (
+    <>
       <div className="w-64">
         <SpacesBar
           state={state}
@@ -121,13 +128,60 @@ function Harness(props: {
       </div>
       <output data-testid="scope">{scope.join(",")}</output>
       <output data-testid="listed">{state.threads.map((item) => item.title).join(",")}</output>
+      {props.extra}
+    </>
+  );
+  return (
+    <SidebarProvider>
+      {props.sharedTooltip ? <SharedTooltipProvider>{content}</SharedTooltipProvider> : content}
     </SidebarProvider>
   );
+}
+
+function PaletteMarker() {
+  useCommandPalettePopupMount();
+  return null;
 }
 
 const button = (name: RegExp) => page.getByRole("button", { name });
 const expectText = (testId: "scope" | "listed", text: string) =>
   expect.poll(() => page.getByTestId(testId).element().textContent).toBe(text);
+
+const saveSpaces = (
+  spaces: ReadonlyArray<{ id: string; name: string; projectKeys: readonly string[] }>,
+) => localStorage.setItem("t3.sidebar.spaces.v1", JSON.stringify(spaces));
+const saveLayout = (layout: {
+  view?: "spaces" | "projects";
+  hidden?: readonly string[];
+  order?: readonly string[];
+}) =>
+  localStorage.setItem(
+    "t3.sidebar.bar.v1",
+    JSON.stringify({ view: null, order: [], hidden: [], shown: [], ...layout }),
+  );
+const shortcutLabel = (digit: number) =>
+  `${isMacPlatform(navigator.platform) ? "⌥" : "Alt+"}${digit}`;
+const pressAlt = (digit: number) => userEvent.keyboard(`{Alt>}${digit}{/Alt}`);
+
+async function dispatchKey(target: EventTarget, init: KeyboardEventInit) {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  await act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
+function mockNavigatorPlatform(platform: string): () => void {
+  const own = Object.getOwnPropertyDescriptor(navigator, "platform");
+  Object.defineProperty(navigator, "platform", { configurable: true, get: () => platform });
+  return () => {
+    if (own) Object.defineProperty(navigator, "platform", own);
+    else Reflect.deleteProperty(navigator, "platform");
+  };
+}
+
+const tooltipShortcut = () =>
+  document.querySelector('[data-slot="tooltip-popup"] [data-slot="kbd"]')?.textContent ?? null;
 
 const openList = () => userEvent.click(button(/^Full list/));
 const row = (name: RegExp) => page.getByRole("option", { name });
@@ -138,6 +192,8 @@ beforeEach(() => {
   localStorage.clear();
   useThreadPopoutStore.setState({ popouts: [] });
   vi.clearAllMocks();
+  // A test that opens a context menu without choosing an item must not leak it into the next one.
+  dismissContextMenu();
 });
 
 describe("SpacesBar", () => {
@@ -650,5 +706,312 @@ describe("SpacesBar", () => {
     );
     await rightClick(/^notes/);
     await expect.poll(counts).toBe(true);
+  });
+
+  it("filters by space with Alt+1 to Alt+9 and returns to all projects with Alt+0", async () => {
+    const groups = [
+      group("web"),
+      group("api"),
+      ...Array.from({ length: 10 }, (_, index) => group(`p${index + 1}`)),
+    ];
+    saveSpaces(
+      Array.from({ length: 10 }, (_, index) => ({
+        id: `s${index + 1}`,
+        name: `Space ${index + 1}`,
+        projectKeys: [`p${index + 1}`],
+      })),
+    );
+    await using _screen = await render(<Harness groups={groups} />);
+    await pressAlt(1);
+    await expectText("scope", "web,api");
+    // Pressing the same key again stays on the space; Alt+0 goes back to all projects.
+    await pressAlt(1);
+    await expectText("scope", "web,api");
+    await pressAlt(2);
+    await expectText("scope", "p1");
+    // Studio is slot 1, so the eighth saved space is slot 9.
+    await pressAlt(9);
+    await expectText("scope", "p8");
+    const all = await dispatchKey(document.body, { code: "Digit0", key: "0", altKey: true });
+    expect(all.defaultPrevented).toBe(true);
+    await expectText("scope", "");
+  });
+
+  it("filters by project with Alt+1 to Alt+9 in the projects view, skipping a visiting hidden project", async () => {
+    saveLayout({ view: "projects", hidden: ["notes"] });
+    const groups = [group("web"), group("notes"), group("api")];
+    await using _screen = await render(<Harness groups={groups} sharedTooltip />);
+    await pressAlt(1);
+    await expectText("scope", "web");
+    await userEvent.hover(button(/^api/));
+    await expect.element(page.getByText(shortcutLabel(2), { exact: true })).toBeVisible();
+    expect(tooltipShortcut()).toBe(shortcutLabel(2));
+    await pressAlt(2);
+    await expectText("scope", "api");
+    await pressAlt(0);
+    await expectText("scope", "");
+
+    // The hidden project visits only while chosen, and keeps no slot: web is 1 and api is 2.
+    await openList();
+    await userEvent.keyboard("notes{Enter}");
+    await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
+    await expect.element(button(/^notes/)).toBeVisible();
+    const third = await dispatchKey(document.body, { code: "Digit3", key: "3", altKey: true });
+    expect(third.defaultPrevented).toBe(false);
+    await expectText("scope", "notes");
+    await pressAlt(2);
+    await expectText("scope", "api");
+    await pressAlt(1);
+    await expectText("scope", "web");
+  });
+
+  it("keeps space numbers stable while a hidden space is visiting", async () => {
+    saveSpaces([{ id: "secret", name: "Secret", projectKeys: ["notes"] }]);
+    saveLayout({ hidden: ["secret"] });
+    await using _screen = await render(
+      <Harness groups={[group("web"), group("api"), group("notes")]} sharedTooltip />,
+    );
+    await openList();
+    await userEvent.keyboard("Secret{Enter}");
+    await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
+    await expect.element(button(/^Secret/)).toBeVisible();
+    (document.activeElement as HTMLElement | null)?.blur();
+    // Secret visits without taking a slot, and its tooltip shows no key.
+    await commands.resetPointer();
+    await userEvent.hover(button(/^Secret/));
+    await expect
+      .poll(() => document.querySelector('[data-slot="tooltip-popup"]')?.textContent ?? "", {
+        timeout: 3000,
+      })
+      .toContain("Secret");
+    expect(tooltipShortcut()).toBeNull();
+    const second = await dispatchKey(document.body, { code: "Digit2", key: "2", altKey: true });
+    expect(second.defaultPrevented).toBe(false);
+    await expectText("scope", "notes");
+    await pressAlt(1);
+    await expectText("scope", "web,api");
+  });
+
+  it.each(["marks", "glow"] as const)(
+    "shows each tile's shortcut in its tooltip in the %s style",
+    async (barStyle) => {
+      saveSpaces([{ id: "alpha", name: "Alpha", projectKeys: ["notes"] }]);
+      await using _screen = await render(
+        <Harness
+          barStyle={barStyle}
+          groups={[group("web"), group("api"), group("notes")]}
+          sharedTooltip
+        />,
+      );
+      const shown = async (tile: RegExp, digit: number) => {
+        await userEvent.hover(button(tile));
+        await expect.element(page.getByText(shortcutLabel(digit), { exact: true })).toBeVisible();
+        expect(tooltipShortcut()).toBe(shortcutLabel(digit));
+      };
+      await shown(/^All projects/, 0);
+      await shown(/^Studio/, 1);
+      await shown(/^Alpha/, 2);
+    },
+  );
+
+  it("uses the Option symbol in tooltips on macOS", async () => {
+    const restore = mockNavigatorPlatform("MacIntel");
+    try {
+      await using _screen = await render(
+        <Harness groups={[group("web"), group("api")]} sharedTooltip />,
+      );
+      await userEvent.hover(button(/^All projects/));
+      await expect.element(page.getByText("⌥0", { exact: true })).toBeVisible();
+      await userEvent.hover(button(/^Studio/));
+      await expect.element(page.getByText("⌥1", { exact: true })).toBeVisible();
+      expect(tooltipShortcut()).toBe("⌥1");
+    } finally {
+      restore();
+    }
+  });
+
+  it("yields to document-level handlers like pending question options", async () => {
+    await using _screen = await render(<Harness groups={[group("web"), group("api")]} />);
+    const claim = (event: KeyboardEvent) => {
+      if (event.code === "Digit1" && event.altKey) event.preventDefault();
+    };
+    document.addEventListener("keydown", claim);
+    try {
+      await pressAlt(1);
+      await expectText("scope", "");
+    } finally {
+      document.removeEventListener("keydown", claim);
+    }
+
+    await pressAlt(1);
+    await expectText("scope", "web,api");
+  });
+
+  it("works while typing in the composer, except for macOS Option characters", async () => {
+    await using screen = await render(
+      <Harness
+        groups={[group("web"), group("api")]}
+        extra={
+          <div contentEditable role="textbox" aria-label="Composer" data-testid="composer" />
+        }
+      />,
+    );
+    const composer = screen.getByTestId("composer").element() as HTMLElement;
+    composer.focus();
+    await userEvent.keyboard("a1");
+    expect(composer.textContent).toBe("a1");
+
+    await pressAlt(1);
+    await expectText("scope", "web,api");
+    expect(composer.textContent).toBe("a1");
+
+    await pressAlt(0);
+    await expectText("scope", "");
+
+    // On macOS, Option+digit that types printable ASCII keeps typing in the editor.
+    const restore = mockNavigatorPlatform("MacIntel");
+    try {
+      const printable = await dispatchKey(composer, {
+        code: "Digit3",
+        key: "#",
+        altKey: true,
+      });
+      expect(printable.defaultPrevented).toBe(false);
+      await expectText("scope", "");
+
+      const symbol = await dispatchKey(composer, {
+        code: "Digit1",
+        key: "¡",
+        altKey: true,
+      });
+      expect(symbol.defaultPrevented).toBe(true);
+      await expectText("scope", "web,api");
+    } finally {
+      restore();
+    }
+  });
+
+  it("ignores keys aimed at dialogs, menus, capture fields, terminals and modals, but not the mobile sidebar sheet", async () => {
+    const extra = (
+      <>
+        {["dialog", "menu", "listbox", "combobox"].map((role) => (
+          <div key={role} role={role} tabIndex={-1} data-testid={`${role}-root`} />
+        ))}
+        <div data-slot="popover-popup" tabIndex={-1} data-testid="popup-root" />
+        <input data-keybinding-capture aria-label="Shortcut capture" data-testid="capture" />
+        <div data-terminal-owner="drawer" tabIndex={-1} data-testid="terminal-root">
+          <div tabIndex={-1} data-testid="terminal-child" />
+        </div>
+        <div role="alertdialog" data-testid="alert-root">
+          <button type="button">Confirm</button>
+        </div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-slot="sidebar"
+          tabIndex={-1}
+          data-testid="mobile-sidebar"
+        >
+          <button type="button" data-testid="mobile-sidebar-item">
+            Item
+          </button>
+        </div>
+      </>
+    );
+    const screen = await render(
+      <Harness groups={[group("web"), group("api")]} extra={extra} />,
+    );
+    try {
+      for (const testId of [
+        "dialog-root",
+        "menu-root",
+        "listbox-root",
+        "combobox-root",
+        "popup-root",
+      ]) {
+        const event = await dispatchKey(screen.getByTestId(testId).element(), {
+          code: "Digit1",
+          key: "1",
+          altKey: true,
+        });
+        expect(event.defaultPrevented).toBe(false);
+      }
+      await expectText("scope", "");
+
+      const capture = screen.getByTestId("capture").element() as HTMLInputElement;
+      capture.focus();
+      await pressAlt(1);
+      await expectText("scope", "");
+
+      const terminal = screen.getByTestId("terminal-child").element() as HTMLElement;
+      terminal.focus();
+      await pressAlt(1);
+      await expectText("scope", "");
+
+      const confirm = page.getByRole("button", { name: "Confirm" }).element() as HTMLButtonElement;
+      confirm.focus();
+      await pressAlt(1);
+      await expectText("scope", "");
+
+      // An open app modal blocks shortcuts even when focus drops to document.body.
+      const openModal = document.createElement("div");
+      openModal.setAttribute("data-slot", "dialog-popup");
+      openModal.setAttribute("data-open", "");
+      document.body.append(openModal);
+      try {
+        const modalEvent = await dispatchKey(document.body, {
+          code: "Digit1",
+          key: "1",
+          altKey: true,
+        });
+        expect(modalEvent.defaultPrevented).toBe(false);
+        await expectText("scope", "");
+      } finally {
+        openModal.remove();
+      }
+
+      const releasePicker = registerModelPickerContent(document);
+      try {
+        (document.activeElement as HTMLElement | null)?.blur();
+        await pressAlt(1);
+        await expectText("scope", "");
+      } finally {
+        releasePicker();
+      }
+
+      // Focus inside the narrow-viewport mobile sidebar sheet still allows space shortcuts.
+      const mobileItem = screen.getByTestId("mobile-sidebar-item").element() as HTMLButtonElement;
+      mobileItem.focus();
+      await pressAlt(1);
+      await expectText("scope", "web,api");
+      await pressAlt(0);
+      await expectText("scope", "");
+
+      // Mounting the command palette popup blocks shortcuts too.
+      await screen.rerender(
+        <Harness groups={[group("web"), group("api")]} extra={<PaletteMarker />} />,
+      );
+      await pressAlt(1);
+      await expectText("scope", "");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("ignores shortcuts while the spaces dialog is open", async () => {
+    await using _screen = await render(<Harness groups={[group("web"), group("api")]} />);
+    await rightClick(/^Studio/);
+    await userEvent.click(menuItem("Edit space…"));
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    // Even a key aimed outside the dialog popup does nothing while the spaces dialog is open.
+    const event = await dispatchKey(document.body, { code: "Digit1", key: "1", altKey: true });
+    expect(event.defaultPrevented).toBe(false);
+    await expectText("scope", "");
+    await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await pressAlt(1);
+    await expectText("scope", "web,api");
   });
 });

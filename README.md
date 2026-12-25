@@ -1,3 +1,5 @@
+<p><img src="docs/yerba.svg" width="96" alt="Yerba mate gourd with metal rim and bombilla"></p>
+
 # yerba
 
 Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop frontend, applied on top of the official release instead of maintained as a fork. By [ValenFelizia](https://github.com/ValenFelizia) and [iledesma08](https://github.com/iledesma08).
@@ -13,8 +15,17 @@ Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop
 | [`spaces-bar`](features/spaces-bar/README.md) | Groups projects into spaces, in one row above the thread list, with a mark on each one that needs you, has finished or is working. A searchable list has everything, including what you hide. |
 | [`open-in-repo`](features/open-in-repo/README.md) | Opens the project's repository on GitHub, GitLab or another host from the thread details. |
 | [`compact-status`](features/compact-status/README.md) | Shows each thread's status as an icon next to its title, so the time stays visible. |
+| [`scoped-new-thread`](features/scoped-new-thread/README.md) | Puts the projects chosen in the sidebar filter first in the New thread picker. |
+| [`mate-hero`](features/mate-hero/README.md) | Puts a steaming mate above the New thread heading, with a new phrase each time you come back to it. |
+| [`mate-thinking`](features/mate-thinking/README.md) | Replaces the bare Thinking row with a tiny steaming mate and rotating mate phrases while an agent works. |
 
 Each feature has its own README with screenshots.
+
+There is also a separate [tray app](tray/README.md) for Windows and Linux that shows which threads need you, are done or are working.
+
+## Theme
+
+[Mate](themes/mate/README.md) has the colors of yerba, gourd and wood, in light and dark. It is a theme file that you import in T3 Code's settings, with or without yerba.
 
 ## Install
 
@@ -44,7 +55,7 @@ Configuration is optional. Copy `config.example.json` to `config.local.json`, ed
 
 ```json
 {
-  "features": ["spaces-bar", "open-in-repo", "compact-status"],
+  "features": ["spaces-bar", "open-in-repo", "compact-status", "scoped-new-thread", "mate-hero", "mate-thinking"],
   "barStyle": "marks",
   "barDrag": "scroll",
   "spaces": [
@@ -127,4 +138,4 @@ A [daily check](.github/workflows/check.yml) builds every feature against the la
 
 ## License
 
-MIT. Includes code derived from T3 Code, also MIT. See [LICENSE](LICENSE).
+MIT. Includes code derived from T3 Code and, in `tray/core`, from [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both also MIT. See [LICENSE](LICENSE).
