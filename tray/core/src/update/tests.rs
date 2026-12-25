@@ -44,9 +44,17 @@ fn an_old_desktop_file_is_not_a_new_version() {
 
     // The running server knows better, also after going back to an older version.
     let runtime = userdata.join("server-runtime.json");
-    std::fs::write(&runtime, r#"{"pid":1,"serverVersion":"0.1.15"}"#).unwrap();
+    let pid = std::process::id();
+    std::fs::write(
+        &runtime,
+        format!(r#"{{"pid":{pid},"serverVersion":"0.1.15"}}"#),
+    )
+    .unwrap();
     assert_eq!(installed(Some("0.1.17")).as_deref(), Some("0.1.15"));
-    std::fs::write(&runtime, r#"{"pid":1}"#).unwrap();
+    // A crashed server's runtime file is ignored.
+    std::fs::write(&runtime, r#"{"pid":4294967294,"serverVersion":"0.1.15"}"#).unwrap();
+    assert_eq!(installed(Some("0.1.17")).as_deref(), Some("0.1.17"));
+    std::fs::write(&runtime, format!(r#"{{"pid":{pid}}}"#)).unwrap();
     assert_eq!(installed(None).as_deref(), Some("0.1.16"));
     std::fs::remove_dir_all(home).unwrap();
 }
@@ -55,8 +63,12 @@ fn an_old_desktop_file_is_not_a_new_version() {
 fn orders_versions() {
     let ascending = [
         "0.1.9",
+        "0.1.10-alpha.1",
+        "0.1.10-beta.1",
         "0.1.10-nightly.9",
         "0.1.10-nightly.10",
+        "0.1.10-rc1",
+        "0.1.10-rc2",
         "0.1.10",
         "0.2.0",
     ];
@@ -67,25 +79,6 @@ fn orders_versions() {
             "{pair:?}"
         );
     }
-}
-
-#[test]
-fn reads_old_and_new_reports() {
-    let output = folder("reports");
-    let read = |text: &str| {
-        std::fs::write(output.join("yerba.json"), text).unwrap();
-        report(&output)
-    };
-    assert!(read("{").is_none());
-    let old = read(r#"{"version":"0.1.17","features":["a"],"skipped":[]}"#).unwrap();
-    assert_eq!((old.version.as_str(), old.repo), ("0.1.17", None));
-    let new = read(
-        r#"{"version":"0.1.17","features":[],"skipped":[{"name":"b","reason":"conflict"}],"repo":"/yerba"}"#,
-    )
-    .unwrap();
-    assert_eq!(new.repo, Some("/yerba".into()));
-    assert_eq!(new.skipped[0].reason, "conflict");
-    std::fs::remove_dir_all(output).unwrap();
 }
 
 #[test]

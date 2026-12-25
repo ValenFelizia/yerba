@@ -4,6 +4,7 @@
 mod tests;
 
 use std::cmp::Ordering;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -15,6 +16,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::watch;
 
 use crate::Home;
+use crate::local::is_running_as_this_user;
 
 const NO_REPO: &str = "Could not find the yerba folder. Run node yerba.mjs build in it once, or set YERBA_REPO to its path.";
 
@@ -173,6 +175,19 @@ impl Updater {
         if !started {
             return;
         }
+        struct ResetOnDrop<'a>(&'a Updater, bool);
+        impl Drop for ResetOnDrop<'_> {
+            fn drop(&mut self) {
+                if self.1 {
+                    self.0.change(|state| {
+                        if matches!(state.run, UpdateRun::Running { .. }) {
+                            state.run = UpdateRun::Idle;
+                        }
+                    });
+                }
+            }
+        }
+        let mut guard = ResetOnDrop(self, true);
         let run = match self.build(&look).await {
             Ok(report) => UpdateRun::Done {
                 version: report.version,
@@ -183,6 +198,7 @@ impl Updater {
             },
             Err(message) => UpdateRun::Failed { message },
         };
+        guard.1 = false;
         self.change(|state| state.run = run);
     }
 
@@ -202,6 +218,9 @@ impl Updater {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        if let Some(path) = tool_path() {
+            command.env("PATH", path);
+        }
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -235,9 +254,14 @@ impl Updater {
         tree.finished();
         let status = status.map_err(|error| format!("Lost track of the update: {error}"))?;
         if !status.success() {
-            return Err(problem
+            let mut message = problem
                 .message()
-                .unwrap_or_else(|| format!("yerba.mjs ended with {status}.")));
+                .unwrap_or_else(|| format!("yerba.mjs ended with {status}."));
+            let logs = self.0.yerba_home.join("logs");
+            if logs.is_dir() {
+                message.push_str(&format!(" See logs in {}.", logs.display()));
+            }
+            return Err(message);
         }
         report(&self.output())
             .ok_or_else(|| "The update finished, but its yerba.json cannot be read.".into())
@@ -281,12 +305,14 @@ fn installed_version(t3_home: &Path, built: Option<&str>) -> Option<String> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Runtime {
+        pid: Option<u32>,
         server_version: String,
     }
     let userdata = t3_home.join("userdata");
     let running = std::fs::read(userdata.join("server-runtime.json"))
         .ok()
         .and_then(|text| serde_json::from_slice::<Runtime>(&text).ok())
+        .filter(|runtime| runtime.pid.is_none_or(is_running_as_this_user))
         .and_then(|runtime| Some(find_version(&runtime.server_version)?.to_owned()));
     running.or_else(|| {
         let text = std::fs::read_to_string(userdata.join("desktop-last-started-version")).ok()?;
@@ -319,18 +345,55 @@ fn find_version(text: &str) -> Option<&str> {
     })
 }
 
-/// A prerelease comes before its release, and two of them compare by their numbers.
+/// A prerelease comes before its release, and identifiers compare numerically when digits or
+/// lexicographically otherwise.
 fn compare_versions(a: &str, b: &str) -> Ordering {
-    fn numbers(text: &str) -> Vec<u64> {
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
+    enum Part<'a> {
+        Number(u64),
+        Text(&'a str),
+    }
+    fn parts(text: &str) -> Vec<Part<'_>> {
+        if text.is_empty() {
+            return Vec::new();
+        }
         text.split('.')
-            .filter_map(|part| part.parse().ok())
+            .map(|part| match part.parse::<u64>() {
+                Ok(number) => Part::Number(number),
+                Err(_) => Part::Text(part),
+            })
             .collect()
     }
-    fn key(version: &str) -> (Vec<u64>, bool, Vec<u64>) {
+    fn key(version: &str) -> (Vec<Part<'_>>, bool, Vec<Part<'_>>) {
         let (release, suffix) = version.split_once('-').unwrap_or((version, ""));
-        (numbers(release), suffix.is_empty(), numbers(suffix))
+        (parts(release), suffix.is_empty(), parts(suffix))
     }
     key(a).cmp(&key(b))
+}
+
+/// Keeps user-local Vite+ and Node bin folders reachable when a GUI session strips shell init.
+fn tool_path() -> Option<OsString> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default();
+    let mut extras = Vec::new();
+    #[cfg(windows)]
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()) {
+        extras.push(PathBuf::from(local).join("vite-plus").join("bin"));
+    }
+    if let Some(home) = std::env::home_dir() {
+        extras.push(home.join(".vite-plus").join("bin"));
+        #[cfg(unix)]
+        extras.push(home.join(".local").join("bin"));
+    }
+    let mut changed = false;
+    for dir in extras {
+        if dir.is_dir() && !dirs.iter().any(|existing| existing == &dir) {
+            dirs.push(dir);
+            changed = true;
+        }
+    }
+    changed.then(|| std::env::join_paths(dirs).ok()).flatten()
 }
 
 /// The folder the user chose, the one the last build came from, or the one this app runs from.
@@ -397,7 +460,11 @@ struct Tree(Option<std::os::windows::io::OwnedHandle>);
 impl Tree {
     fn of(child: &Child) -> Self {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-        use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW};
+        use windows_sys::Win32::System::JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+            SetInformationJobObject,
+        };
         let Some(process) = child.raw_handle() else {
             return Self(None);
         };
@@ -409,6 +476,14 @@ impl Tree {
                 return Self(None);
             }
             let job = OwnedHandle::from_raw_handle(job);
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let _ = SetInformationJobObject(
+                job.as_raw_handle(),
+                JobObjectExtendedLimitInformation,
+                (&raw const info).cast(),
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
             let assigned = AssignProcessToJobObject(job.as_raw_handle(), process) != 0;
             Self(assigned.then_some(job))
         }

@@ -127,11 +127,8 @@ fs.writeFileSync(path.join(home, "current/yerba.json"), JSON.stringify({
     assert_eq!(json["run"]["needsReselect"], true);
     setup.updater.dismiss();
     assert_eq!(setup.state().run, UpdateRun::Idle);
-}
 
-#[tokio::test(flavor = "multi_thread")]
-async fn same_version_needs_no_reselect() {
-    let setup = Setup::new("update-same", "0.1.18", "say('Compiling');");
+    // Updating again on the same version requires no folder reselection.
     timeout(LIMIT, setup.updater.update()).await.unwrap();
     assert!(matches!(
         setup.state().run,
@@ -181,6 +178,7 @@ await pause(60_000);
     setup.wait(at_step("Compiling")).await;
     update.abort();
     assert!(update.await.unwrap_err().is_cancelled());
+    assert_eq!(setup.state().run, UpdateRun::Idle);
 
     let beats = || {
         std::fs::metadata(setup.root.join("yerba/beats"))

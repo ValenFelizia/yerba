@@ -172,7 +172,7 @@ impl Server {
 
 /// T3 Code's own `isProcessAlive`, and the process also has to belong to this user.
 #[cfg(windows)]
-fn is_running_as_this_user(pid: u32) -> bool {
+pub(crate) fn is_running_as_this_user(pid: u32) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
     use windows_sys::Win32::System::Threading::{
         GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -193,7 +193,7 @@ fn is_running_as_this_user(pid: u32) -> bool {
 
 /// T3 Code's own `isProcessAlive`, and the process also has to belong to this user.
 #[cfg(target_os = "linux")]
-fn is_running_as_this_user(pid: u32) -> bool {
+pub(crate) fn is_running_as_this_user(pid: u32) -> bool {
     use std::os::unix::fs::MetadataExt;
     let owner = |path: &str| std::fs::metadata(path).map(|process| process.uid()).ok();
     owner(&format!("/proc/{pid}")).is_some_and(|uid| Some(uid) == owner("/proc/self"))

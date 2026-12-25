@@ -31,7 +31,12 @@ const tagOf = (version) => `v${version}`;
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 function git(args, { cwd = SOURCE, allowFailure = false } = {}) {
-  const run = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
+  const run = spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+    windowsHide: true,
+  });
   if (run.error) throw new Stop(`git is missing: ${run.error.message}`);
   if (run.status !== 0 && !allowFailure) throw new Stop(`git ${args[0]}: ${run.stderr.trim()}`);
   return { ok: run.status === 0, out: run.stdout, err: run.stderr };
@@ -50,6 +55,7 @@ function run(name, command, args, { cwd = SOURCE, env = {} } = {}) {
       env: { ...process.env, ...env },
       shell: WINDOWS,
       stdio: ["ignore", out, out],
+      windowsHide: true,
     });
     child.on("error", (error) => reject(new Stop(`Could not run ${command}: ${error.message}`)));
     child.on("close", (code) => {

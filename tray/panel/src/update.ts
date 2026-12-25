@@ -126,7 +126,7 @@ export class UpdateView {
       element(
         "p",
         "banner__detail",
-        "T3 Code went back to its own frontend. Choose View → Use Custom Frontend… and paste this folder:",
+        "If T3 Code is using its bundled frontend, choose View → Use Custom Frontend… and paste this folder:",
       ),
       pathRow,
     );
