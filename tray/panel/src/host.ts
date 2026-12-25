@@ -41,11 +41,46 @@ export type PanelState =
       counts: { attention: number; done: number; working: number };
     };
 
+export interface Skipped {
+  name: string;
+  reason: string;
+}
+
+export type UpdateRun =
+  | { kind: "idle" }
+  | { kind: "running"; step: string }
+  | {
+      kind: "done";
+      version: string;
+      features: string[];
+      skipped: Skipped[];
+      /** T3 Code went back to its own frontend: the user has to choose `output` again. */
+      needsReselect: boolean;
+      output: string;
+    }
+  | { kind: "failed"; message: string };
+
+/** Yerba itself: the versions it knows about and the update that runs or ran. */
+export interface UpdateState {
+  installed: string | null;
+  built: string | null;
+  mismatch: boolean;
+  /** Whether the host found the yerba repo. */
+  canUpdate: boolean;
+  run: UpdateRun;
+}
+
 /** The one interface through which the panel talks to the outside. */
 export interface TrayHost {
   /** The host calls the listener with the current state, then again on every change. */
   subscribe(listener: (state: PanelState) => void): () => void;
+  /** Like `subscribe`, for yerba's own update. */
+  subscribeUpdate(listener: (state: UpdateState) => void): () => void;
   openThread(row: Row): void;
   openApp(): void;
+  /** Starts an update, or does nothing if one is running. */
+  update(): void;
+  /** Forgets the result of the last update. */
+  dismissUpdate(): void;
   hide(): void;
 }

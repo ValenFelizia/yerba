@@ -272,7 +272,7 @@ function publish(version, applied, skipped) {
   const guarded = html.replace("<head>", '<head>\n    <script src="/yerba-guard.js"></script>');
   if (guarded === html) throw new Stop("T3 Code's index.html changed and the guard could not be added.");
   fs.writeFileSync(path.join(dist, "yerba-guard.js"), guard);
-  const report = { version, features: applied.map((feature) => feature.name), skipped };
+  const report = { version, features: applied.map((feature) => feature.name), skipped, repo: REPO };
   fs.writeFileSync(path.join(dist, "yerba.json"), `${JSON.stringify(report, null, 2)}\n`);
 
   fs.cpSync(dist, OUTPUT, {

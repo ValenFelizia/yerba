@@ -100,6 +100,8 @@ const NOTICE_SHAPES: Record<NoticeIcon, readonly Shape[]> = {
     ["path", { d: "M12 10.2v4.2" }],
     ["path", { d: "M12 17h.01" }],
   ],
+  // Check in a circle: yerba was updated.
+  check: [circle(8.8), ["path", { d: "m8.2 12.3 2.7 2.7 4.9-5.5" }]],
   // Cup with steam: all quiet, put the kettle on.
   cup: [
     ["path", { d: "M5 10.4h11v4.1a4.6 4.6 0 0 1-4.6 4.6h-1.8A4.6 4.6 0 0 1 5 14.5v-4.1Z" }],
@@ -111,6 +113,23 @@ const NOTICE_SHAPES: Record<NoticeIcon, readonly Shape[]> = {
 
 export function noticeIcon(icon: NoticeIcon, size = 24): SVGSVGElement {
   return buildIcon(size, NOTICE_SHAPES[icon], icon === "spinner" ? "icon icon--spin" : "icon");
+}
+
+/** Two arrows in a circle, spun by CSS while an update runs. */
+export function updateIcon(size = 16): SVGSVGElement {
+  return buildIcon(size, [
+    ["path", { d: "M4.4 10.6a7.8 7.8 0 0 1 13.3-4.1L20 8.8" }],
+    ["path", { d: "M20 4.2v4.6h-4.6" }],
+    ["path", { d: "M19.6 13.4a7.8 7.8 0 0 1-13.3 4.1L4 15.2" }],
+    ["path", { d: "M4 19.8v-4.6h4.6" }],
+  ]);
+}
+
+export function closeIcon(size = 14): SVGSVGElement {
+  return buildIcon(size, [
+    ["path", { d: "m6 6 12 12" }],
+    ["path", { d: "M18 6 6 18" }],
+  ]);
 }
 
 const ARROW_SHAPES: readonly Shape[] = [

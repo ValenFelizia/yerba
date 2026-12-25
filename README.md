@@ -82,7 +82,7 @@ yerba only builds a frontend. It doesn't modify the T3 Code app or its server, a
 
 | What happened | What yerba does | What you do |
 | --- | --- | --- |
-| T3 Code updated itself | Notices on startup that the frontend was built for another version and returns to the official one | Run `update`, then choose the folder again |
+| T3 Code updated itself | Notices on startup that the frontend was built for another version and returns to the official one | Run `update`, or click **Rebuild** in the [tray app](tray/README.md), then choose the folder again |
 | A feature conflicts or fails its checks | Leaves that feature out, builds the rest and prints the reason at the end | Nothing, or fix the feature |
 | The build fails | Publishes nothing, so you keep the frontend you had | Read the error it prints |
 

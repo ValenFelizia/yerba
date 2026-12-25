@@ -9,7 +9,8 @@ if (!root) throw new Error("tray panel: #app is missing from index.html");
 if (import.meta.env.DEV) {
   // `npm run dev` has no Tauri around it. `data-host="mock"` turns on the desktop
   // backdrop in style.css; in the app the window stays transparent.
-  const mock = createMockHost(new URLSearchParams(window.location.search).get("scenario"));
+  const query = new URLSearchParams(window.location.search);
+  const mock = createMockHost(query.get("scenario"), query.get("update"));
   document.documentElement.dataset.host = "mock";
   window.__yerbaMock = mock;
   new Panel(root, mock);

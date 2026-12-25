@@ -17,7 +17,7 @@ const HTTP_TIMEOUT_SECONDS: u64 = 5;
 
 /// T3 Code's data folder.
 #[derive(Clone)]
-pub struct Home(PathBuf);
+pub struct Home(pub(crate) PathBuf);
 
 impl Home {
     pub fn new(path: impl Into<PathBuf>) -> Self {
