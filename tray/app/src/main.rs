@@ -290,7 +290,9 @@ fn show(app: &AppHandle) {
         if cfg!(target_os = "linux") {
             tauri::async_runtime::spawn(async move {
                 sleep(Duration::from_millis(100)).await;
-                let _ = window.set_focus();
+                if window.is_visible().unwrap_or(false) {
+                    let _ = window.set_focus();
+                }
             });
         }
     }
@@ -339,8 +341,10 @@ fn fit(app: &AppHandle) {
     let (x, y) = place(icon, size, work, gap);
     let size = PhysicalSize::new(size.0, size.1);
     if cfg!(target_os = "linux") {
-        let _ = window.set_min_size(Some(size));
+        // In this order the minimum never exceeds the maximum.
+        let _ = window.set_min_size(None::<PhysicalSize<f64>>);
         let _ = window.set_max_size(Some(size));
+        let _ = window.set_min_size(Some(size));
     }
     let _ = window.set_position(PhysicalPosition::new(x.round(), y.round()));
     let _ = window.set_size(size);
@@ -378,7 +382,7 @@ fn resize(app: AppHandle, height: f64) {
 }
 
 #[tauri::command]
-fn open_thread(panel: State<Panel>, environment_id: String, id: String) {
+fn open_thread(app: AppHandle, panel: State<Panel>, environment_id: String, id: String) {
     let known = matches!(
         &*panel.state.borrow(),
         PanelState::Live { rows, .. }
@@ -386,13 +390,15 @@ fn open_thread(panel: State<Panel>, environment_id: String, id: String) {
     );
     if known {
         open(&["threads", &environment_id, &id]);
+        hide(app);
     }
 }
 
 /// T3 Code 0.1.17 starts or comes to the front for any link of its own, even one it does not know.
 #[tauri::command]
-fn open_app() {
+fn open_app(app: AppHandle) {
     open(&["open"]);
+    hide(app);
 }
 
 #[tauri::command]
@@ -402,7 +408,8 @@ fn hide(app: AppHandle) {
     }
 }
 
-/// Opens `t3code://<host>/<segments>`. T3 Code takes the focus, which hides the panel.
+/// Opens `t3code://<host>/<segments>`. Hide the panel after this, not before: Windows lets T3 Code
+/// come to the front because the app that opens the link is in front.
 fn open(link: &[&str]) {
     let mut url = Url::parse(&format!("t3code://{}", link[0])).expect("a fixed host");
     if link.len() > 1
