@@ -127,4 +127,4 @@ A [daily check](.github/workflows/check.yml) builds every feature against the la
 
 ## License
 
-MIT. Includes code derived from T3 Code, also MIT. See [LICENSE](LICENSE).
+MIT. Includes code derived from T3 Code and, in `tray/core`, from [t3code-thread-status](https://github.com/thomasvaeth/t3code-thread-status), both also MIT. See [LICENSE](LICENSE).
