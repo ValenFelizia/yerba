@@ -136,7 +136,11 @@ async fn follow(session: &mut Session, panel: &Sender<PanelState>) {
         }
         let mut went_live = false;
         loop {
-            let reused = session.grant.is_some();
+            // `connect` replaces a token that is about to expire.
+            let reused = session
+                .grant
+                .as_ref()
+                .is_some_and(|grant| !is_expiring(grant));
             let end = match connect(session, &server).await {
                 Ok(socket) => stream(socket, session, &server, panel, &mut went_live).await,
                 Err(end) => end,

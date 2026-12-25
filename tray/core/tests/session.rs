@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use jiff::Timestamp;
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::tungstenite::{self, Message};
 use yerba_tray_core::{ErrorReason, Home, PanelState, watch};
@@ -86,8 +87,10 @@ fn serve_threads(client: TcpStream) -> tungstenite::Result<()> {
     socket.send(Message::text(
         r#"{"_tag":"Chunk","requestId":"1","values":[{"kind":"synchronized"}]}"#,
     ))?;
+    // A busy server: the core looks at the token's expiry after each message.
     loop {
-        socket.read()?;
+        std::thread::sleep(Duration::from_millis(200));
+        socket.send(Message::text(r#"{"_tag":"Pong"}"#))?;
     }
 }
 
@@ -126,6 +129,16 @@ async fn a_token_that_is_about_to_expire_is_refused_and_revoked() {
     let reason = ErrorReason::Rejected;
     run_until(&home, |state| *state == PanelState::Error { reason }).await;
     assert_eq!(calls(&home), ["issue", "revoke"]);
+}
+
+#[tokio::test]
+async fn a_renewal_that_brings_an_expiring_token_is_not_repeated_at_once() {
+    // Renewed 5 minutes before it expires, so about 8 seconds from now.
+    let expires_at = Timestamp::now() + Duration::from_secs(5 * 60 + 8);
+    let home = home("renewal", std::process::id(), &expires_at.to_string());
+    let reason = ErrorReason::Rejected;
+    run_until(&home, |state| *state == PanelState::Error { reason }).await;
+    assert_eq!(calls(&home), ["issue", "revoke", "issue", "revoke"]);
 }
 
 #[tokio::test]
