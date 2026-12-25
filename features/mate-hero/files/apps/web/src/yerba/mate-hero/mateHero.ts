@@ -57,43 +57,34 @@ function buildPhrase(source: PhraseSource): MateHeroPhrase {
   };
 }
 
-export const MATE_HERO_PHRASES: readonly MateHeroPhrase[] = PHRASE_SOURCES.map(buildPhrase);
+const PHRASES: readonly MateHeroPhrase[] = PHRASE_SOURCES.map(buildPhrase);
 
-// Picking a project from an empty draft opens that project's draft, which remounts the view.
-// Carry the phrase across that one navigation so it stays put while picking a project.
-let carried: { readonly phrase: MateHeroPhrase; readonly until: number } | null = null;
-let lastIndex = -1;
+// Picking a project can open that project's own draft, which remounts the heading. The phrase only
+// changes when no heading was on screen for a moment, so it stays put across that navigation.
+const REMOUNT_GRACE_MS = 1_000;
+let index = Math.floor(Math.random() * PHRASES.length);
+let mounted = 0;
+let lastSeenAt = 0;
 
-export function carryMateHeroPhrase(phrase: MateHeroPhrase): void {
-  carried = { phrase, until: Date.now() + 5_000 };
+function currentPhrase(): MateHeroPhrase {
+  if (mounted === 0 && Date.now() - lastSeenAt > REMOUNT_GRACE_MS) {
+    // Any phrase but the last one.
+    index = (index + 1 + Math.floor(Math.random() * (PHRASES.length - 1))) % PHRASES.length;
+    lastSeenAt = Date.now();
+  }
+  return PHRASES[index]!;
 }
 
-export function forgetCarriedMateHeroPhrase(phrase: MateHeroPhrase): void {
-  if (carried?.phrase === phrase) carried = null;
-}
-
-function pickPhrase(): MateHeroPhrase {
-  const offset = Math.floor(Math.random() * (MATE_HERO_PHRASES.length - 1)) + 1;
-  const index =
-    lastIndex < 0
-      ? Math.floor(Math.random() * MATE_HERO_PHRASES.length)
-      : (lastIndex + offset) % MATE_HERO_PHRASES.length;
-  lastIndex = index;
-  return MATE_HERO_PHRASES[index]!;
-}
-
-/** One phrase for the draft: picked when its view mounts and kept across re-renders. */
+/** The heading's phrase: picked when it appears and kept while it stays on screen. */
 export function useMateHeroPhrase(): MateHeroPhrase {
-  const [phrase] = useState<MateHeroPhrase>(() => {
-    if (carried !== null && carried.until >= Date.now()) {
-      lastIndex = MATE_HERO_PHRASES.indexOf(carried.phrase);
-      return carried.phrase;
-    }
-    return pickPhrase();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the one-shot carried phrase once the hero that uses it has mounted.
+  const [phrase] = useState(currentPhrase);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Counts the headings on screen, which only mounting and unmounting tell.
   useEffect(() => {
-    forgetCarriedMateHeroPhrase(phrase);
-  }, [phrase]);
+    mounted += 1;
+    return () => {
+      mounted -= 1;
+      lastSeenAt = Date.now();
+    };
+  }, []);
   return phrase;
 }

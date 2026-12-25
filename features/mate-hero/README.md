@@ -1,6 +1,6 @@
 # mate-hero
 
-Puts a steaming mate above the **New thread** heading, with a different phrase for each draft.
+Puts a steaming mate above the **New thread** heading, with a new phrase each time you come back to it.
 
 By [ValenFelizia](https://github.com/ValenFelizia).
 
@@ -9,10 +9,10 @@ By [ValenFelizia](https://github.com/ValenFelizia).
 ## What changes
 
 - The mate shows above the heading with a project and above the one without a project.
-- Each draft gets one of six phrases, such as "Water's ready. What are we building in Aurora?". It stays put while you type, pick a project or the view re-renders.
+- The heading takes one of six phrases, such as "Water's ready. What are we building in Aurora?". It stays put while you type or pick a project, and changes the next time you open **New thread**.
 - Each phrase keeps a shorter form for the stacked layout on narrow windows, and the project picker still sits inline in the sentence when there is room.
 - On short windows the mate hides with the compact heading. It does not show on **Add a project to start** or on the triage hero.
-- With `prefers-reduced-motion` the steam stays still.
+- With `prefers-reduced-motion` there is no steam.
 
 There is nothing to configure.
 

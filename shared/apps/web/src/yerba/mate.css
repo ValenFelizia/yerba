@@ -22,7 +22,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .yerba-mate-steam path {
-    animation: none;
+  .yerba-mate-steam {
+    display: none;
   }
 }

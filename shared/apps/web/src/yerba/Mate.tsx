@@ -1,3 +1,4 @@
+/* oxlint-disable shadcn/no-raw-colors, shadcn/no-unknown-classes -- A fixed illustration with its own stylesheet. */
 import { useId } from "react";
 import "./mate.css";
 

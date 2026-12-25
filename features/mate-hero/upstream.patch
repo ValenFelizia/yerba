@@ -1,21 +1,17 @@
 diff --git a/apps/web/src/components/chat/DraftHeroHeadline.tsx b/apps/web/src/components/chat/DraftHeroHeadline.tsx
-index 8d2853475d608eb6a8f6b12af6cb653f162012aa..5cd7194aada08316b561d68deed743fffb623209 100644
+index 8d2853475d608eb6a8f6b12af6cb653f162012aa..acbc8c224a2f50ea90bbf62a2e4aac3fcf42741a 100644
 --- a/apps/web/src/components/chat/DraftHeroHeadline.tsx
 +++ b/apps/web/src/components/chat/DraftHeroHeadline.tsx
-@@ -60,6 +60,12 @@ import { InlineButton } from "../ui/button";
+@@ -60,6 +60,8 @@ import { InlineButton } from "../ui/button";
  import { DraftProjectName } from "./DraftProjectName";
  import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
  import { TriageDraftHero } from "./TriageDraftHero";
 +import { MateHeroMate } from "~/yerba/mate-hero/MateHeroMate";
-+import {
-+  carryMateHeroPhrase,
-+  forgetCarriedMateHeroPhrase,
-+  useMateHeroPhrase,
-+} from "~/yerba/mate-hero/mateHero";
++import { useMateHeroPhrase } from "~/yerba/mate-hero/mateHero";
  
  const ADD_PROJECT_VALUE = "add-project";
  
-@@ -82,6 +88,7 @@ export function DraftHeroHeadline({
+@@ -82,6 +84,7 @@ export function DraftHeroHeadline({
    activeProjectTitle,
  }: DraftHeroHeadlineProps) {
    const gt = useGT();
@@ -23,25 +19,11 @@ index 8d2853475d608eb6a8f6b12af6cb653f162012aa..5cd7194aada08316b561d68deed743ff
    const projects = useProjects();
    const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
    const { environments } = useEnvironments();
-@@ -167,7 +174,12 @@ export function DraftHeroHeadline({
-     if (!moveDraftToProject(draftId, project)) {
-       const projectRef = scopeProjectRef(project.environmentId, project.id);
-       const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
--      return group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
-+      carryMateHeroPhrase(matePhrase);
-+      const opened = group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
-+      void opened.then((result) => {
-+        if (result === null) forgetCarriedMateHeroPhrase(matePhrase);
-+      });
-+      return opened;
-     }
-   };
-   const startScratch = async (): Promise<boolean> => {
-@@ -250,14 +262,18 @@ export function DraftHeroHeadline({
+@@ -250,14 +253,18 @@ export function DraftHeroHeadline({
  
    return (
      <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-+      {(hasResolvedProject && !isScratchDraft) || isScratchDraft ? <MateHeroMate /> : null}
++      {hasResolvedProject || isScratchDraft ? <MateHeroMate /> : null}
        {hasResolvedProject && !isScratchDraft ? (
 -        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
 +        <DraftHeroProjectHeading

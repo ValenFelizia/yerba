@@ -8,14 +8,14 @@ By [ValenFelizia](https://github.com/ValenFelizia).
 
 ## What changes
 
-- Only a live row that would read just **Thinking** changes. **Thought** stays, and so does **Thinking** while an approval is pending, or when the row has real information such as a provider starting, compaction, an answer preview, a thought's text or a tool label.
+- Only a live row that would read just **Thinking** changes. **Thought** stays, and so does **Thinking** while an approval is pending. Rows with real information, such as a provider starting, compaction, an answer preview or a tool, stay as they are, and a thought's text still shows above the phrase.
 - The mate takes the brain icon's place at the same size, so the row keeps its height.
-- The phrase changes about every 4 seconds, taken from the clock, so a row that remounts resumes in step. It starts with "Heating the water…".
+- The phrase changes about every 4 seconds, taken from the clock, so a row that remounts resumes in step.
 - Screen readers still hear **Thinking** once, never the rotating phrases.
-- With `prefers-reduced-motion` the phrase stays still and the steam does not move.
+- With `prefers-reduced-motion` the phrase stays on "Packing the gourd…" and there is no steam.
 
 There is nothing to configure.
 
 ## How it's built
 
-It changes a few lines of T3 Code's `TimelineWorkGroupRows.tsx`. The rotation and row components live in [`files/apps/web/src/yerba/mate-thinking`](files/apps/web/src/yerba/mate-thinking); the mate drawing is shared with `mate-hero` in `shared/`. Only the phrase component subscribes to the clock, and its timer stops when the window is hidden or no thinking row is mounted.
+It changes a few lines of T3 Code's `TimelineWorkGroupRows.tsx`. The rotation and row components live in [`files/apps/web/src/yerba/mate-thinking`](files/apps/web/src/yerba/mate-thinking); the mate drawing is shared with `mate-hero` in `shared/`. Only the phrase component re-renders, on the same one-second clock T3 Code uses for its timers.

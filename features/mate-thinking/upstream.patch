@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
-index 201d48828671c7db8969f4a14eaa4a2d72c487f8..04a374ea468bff3b4a4badaae0459710a5cdc776 100644
+index 201d48828671c7db8969f4a14eaa4a2d72c487f8..a362f6f0024fd8791846785b4020e6c86f63e4ab 100644
 --- a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
 @@ -39,6 +39,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -45,18 +45,17 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..04a374ea468bff3b4a4badaae0459710
            <ProviderStartingIcon
              environmentId={ctx.activeThreadEnvironmentId ?? null}
              instanceId={providerStarting.instanceId}
-@@ -697,6 +710,10 @@ export function LiveWorkEntryTimelineRow({
+@@ -697,6 +710,9 @@ export function LiveWorkEntryTimelineRow({
        ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
        : "";
    const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
 +  const bareThinking =
 +    row.active &&
-+    (thoughtIsStatus ||
-+      (row.entry.itemType === "reasoning" && (row.entry.detail ?? "").trim() === ""));
++    (thoughtIsStatus || (row.entry.itemType === "reasoning" && label === gt`Thinking`));
  
    return (
      <button
-@@ -741,7 +758,9 @@ export function LiveWorkEntryTimelineRow({
+@@ -741,7 +757,9 @@ export function LiveWorkEntryTimelineRow({
        ) : null}
        <LiveActivityRow
          label={
@@ -67,7 +66,7 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..04a374ea468bff3b4a4badaae0459710
              row.active ? (
                gt`Thinking`
              ) : (
-@@ -766,6 +785,7 @@ export function LiveWorkEntryTimelineRow({
+@@ -766,6 +784,7 @@ export function LiveWorkEntryTimelineRow({
            )
          }
          iconName={workEntryIconName(row.entry)}
