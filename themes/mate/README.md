@@ -17,16 +17,16 @@ It is a T3 Code theme file, so you don't need yerba to use it. The screenshots a
 
 It becomes active at once. **Color scheme**, at the top of the same page, switches between light, dark and your system's setting.
 
-To get a newer version, import the file again and choose **Update existing**.
+To get a newer version, import the file again. After **Add theme**, T3 Code says you already have it: choose **Update existing**.
 
 ## Go back
 
-In **Settings → Appearance**, choose **T3 Code** under **Themes**. To delete Mate, use the trash button on its card.
+In **Settings → Appearance**, choose **T3 Code** under **Themes**. To delete Mate, use the trash button on its card and confirm with **Remove theme**.
 
 ## Colors
 
 - **Yerba green** is for actions: the send button, main buttons and the focus ring. Your messages have a soft green background.
 - **Gourd orange** is for available updates and for keywords in code.
-- **Warnings are yellow and errors are red**, so neither looks like an action.
+- **Warnings are yellow (ochre in light) and errors are red**, so neither looks like an action.
 
 T3 Code chooses the colors for working, done and input, and for links. They stay the same in every theme.
