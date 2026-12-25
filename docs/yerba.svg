@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img">
+<title>Yerba mate gourd with metal rim and bombilla</title>
+<defs>
+<linearGradient id="gourd" x1="18%" y1="12%" x2="82%" y2="92%">
+<stop offset="0" stop-color="#8b5a34"/>
+<stop offset="0.38" stop-color="#5d381e"/>
+<stop offset="0.78" stop-color="#3a2112"/>
+<stop offset="1" stop-color="#21120a"/>
+</linearGradient>
+<linearGradient id="virola" x1="0%" y1="0%" x2="100%" y2="0%">
+<stop offset="0" stop-color="#6e7c91"/>
+<stop offset="0.28" stop-color="#e3eaf3"/>
+<stop offset="0.52" stop-color="#9aa8bd"/>
+<stop offset="0.78" stop-color="#cfd8e4"/>
+<stop offset="1" stop-color="#4e596c"/>
+</linearGradient>
+<linearGradient id="yerba" x1="20%" y1="0%" x2="80%" y2="100%">
+<stop offset="0" stop-color="#8ee65c"/>
+<stop offset="0.45" stop-color="#4ca835"/>
+<stop offset="1" stop-color="#255d1c"/>
+</linearGradient>
+<linearGradient id="yerbaShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#2f6e20"/>
+<stop offset="1" stop-color="#173812"/>
+</linearGradient>
+<linearGradient id="bombilla" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#eef4fa"/>
+<stop offset="0.45" stop-color="#9aa8bc"/>
+<stop offset="1" stop-color="#4c5769"/>
+</linearGradient>
+<linearGradient id="band" x1="0%" y1="0%" x2="100%" y2="0%">
+<stop offset="0" stop-color="#45c452"/>
+<stop offset="0.5" stop-color="#95f06b"/>
+<stop offset="1" stop-color="#2e8d38"/>
+</linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+
+<!-- Subtle warm steam wisps -->
+<path d="M40 31Q35 23 41 16Q46 11 42 6" fill="none" stroke="#b9f29a" stroke-width="3.2" opacity="0.55"/>
+<path d="M55 26Q51 19 56 12" fill="none" stroke="#b9f29a" stroke-width="2.6" opacity="0.4"/>
+
+<!-- Base foot -->
+<path d="M42 108Q42 117 62 117Q82 117 82 108L78 101H46Z" fill="#211815" stroke="#090d19" stroke-width="4"/>
+
+<!-- Main gourd body -->
+<path d="M30 48C21 63 22 92 41 104C52 111 72 111 83 104C102 92 103 63 94 48Z" fill="url(#gourd)" stroke="#090d19" stroke-width="4.5"/>
+
+<!-- Gourd specular highlight on left -->
+<path d="M34 55C29 66 30 85 40 95" fill="none" stroke="#b58359" stroke-width="4" opacity="0.45"/>
+<path d="M37 59C34 66 35 76 38 82" fill="none" stroke="#e4c29e" stroke-width="1.8" opacity="0.4"/>
+
+<!-- Decorative green woven band around gourd belly -->
+<path d="M27 72Q62 84 97 72L96 81Q62 93 28 81Z" fill="url(#band)" stroke="#090d19" stroke-width="3"/>
+<path d="M33 78Q62 88 91 78" fill="none" stroke="#d9ffc4" stroke-width="1.6" opacity="0.65"/>
+
+<!-- Metal virola (collar/rim) -->
+<path d="M28 45Q28 56 62 56Q96 56 96 45L92 36H32Z" fill="url(#virola)" stroke="#090d19" stroke-width="4"/>
+<path d="M32 49Q62 59 92 49" fill="none" stroke="#222a3a" stroke-width="1.4" opacity="0.55"/>
+
+<!-- Inner dark mouth cavity -->
+<ellipse cx="62" cy="39" rx="31" ry="13.5" fill="#182217" stroke="url(#virola)" stroke-width="4"/>
+<ellipse cx="62" cy="39" rx="33" ry="15" fill="none" stroke="#090d19" stroke-width="3"/>
+
+<!-- Yerba mound (montañita) -->
+<path d="M35 39C35 28 51 22 65 25C79 27 89 33 89 39C89 45 77 50 62 50C47 50 35 45 35 39Z" fill="url(#yerba)" stroke="#0f2a0b" stroke-width="2.5"/>
+<path d="M40 41C48 45 72 46 84 40C78 46 64 49 51 47C45 46 41 44 40 41Z" fill="url(#yerbaShadow)" opacity="0.7"/>
+
+<!-- Subtle yerba leaf flecks -->
+<path d="M44 36l4-2m4 4l3-3m5-2l5-1m5 4l4-2m5 3l3-2m-21 5l4 1m9 1l5-1" stroke="#b9ff80" stroke-width="2.2" opacity="0.85"/>
+<circle cx="51" cy="32" r="2" fill="#2e6b1f"/>
+<circle cx="66" cy="31" r="1.8" fill="#2e6b1f"/>
+<circle cx="77" cy="37" r="2" fill="#2e6b1f"/>
+<circle cx="58" cy="42" r="1.8" fill="#1e4a14"/>
+
+<!-- Bombilla (angled metal straw) -->
+<path d="M68 41L103 10L110 17L75 45Z" fill="url(#bombilla)" stroke="#090d19" stroke-width="3.6"/>
+<!-- Bombilla cooling ring -->
+<ellipse cx="94" cy="21" rx="6.2" ry="3.2" transform="rotate(42 94 21)" fill="#d6e0ec" stroke="#090d19" stroke-width="2.4"/>
+<!-- Bombilla mouthpiece rim -->
+<ellipse cx="106.5" cy="13.5" rx="5.2" ry="2.8" transform="rotate(42 106.5 13.5)" fill="#1d2433" stroke="#d9e3f0" stroke-width="1.6"/>
+<!-- Bombilla specular glint -->
+<path d="M74 39L99 17" stroke="#ffffff" stroke-width="1.8" opacity="0.8"/>
+
+<!-- Rim highlight on virola -->
+<path d="M36 45Q62 52 88 45" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.55"/>
+
+</g>
+</svg>

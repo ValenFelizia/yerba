@@ -1,3 +1,5 @@
+<p><img src="docs/yerba.svg" width="96" alt="Yerba mate gourd with metal rim and bombilla"></p>
+
 # yerba
 
 Small improvements to the [T3 Code](https://github.com/pingdotgg/t3code) desktop frontend, applied on top of the official release instead of maintained as a fork. By [ValenFelizia](https://github.com/ValenFelizia) and [iledesma08](https://github.com/iledesma08).
