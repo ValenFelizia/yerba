@@ -591,6 +591,7 @@ describe("SpacesBar", () => {
     await openList();
     await userEvent.keyboard("notes{Enter}");
     await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
     await expect.element(button(/^notes/)).toBeVisible();
     const third = await dispatchKey(document.body, { code: "Digit3", key: "3", altKey: true });
     expect(third.defaultPrevented).toBe(false);
@@ -610,7 +611,9 @@ describe("SpacesBar", () => {
     await openList();
     await userEvent.keyboard("Secret{Enter}");
     await expectText("scope", "notes");
+    await expect.poll(() => document.querySelector('[data-slot="popover-popup"]')).toBeNull();
     await expect.element(button(/^Secret/)).toBeVisible();
+    (document.activeElement as HTMLElement | null)?.blur();
     // Secret visits without taking a slot, and its tooltip shows no key.
     await commands.resetPointer();
     await userEvent.hover(button(/^Secret/));
