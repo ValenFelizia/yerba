@@ -89,6 +89,12 @@ Choose **⋯ → Only pending** to list just the threads behind the ● mark. Th
 
 <img src="screenshots/pending-only.png" width="320" alt="The pending filter, listing one failed thread and one waiting for input">
 
+## Settle finished threads in one action
+
+Choose **Settle finished threads** in the options menu to settle every thread in the selected projects whose last run finished and whose result you already opened. It leaves out pinned, snoozed, settled, working, waiting, failed, limited, woke and pending threads, unopened results, threads that never ran, and the threads open on screen. The item shows how many threads it will settle and is hidden when there are none. The whole batch shares one Undo.
+
+<img src="screenshots/settle-finished.png" width="240" alt="The options menu with Settle finished threads and its count">
+
 ## Create and edit spaces
 
 To create a space, Shift+click the projects you want and choose **⋯ → Save selection as space…**.

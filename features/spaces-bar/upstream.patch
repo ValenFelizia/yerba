@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa1030c2f1 100644
+index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..1e3c13dbc3a42c48bf1709b78dd375386505afe1 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -11,7 +11,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa
  import {
    composerDraftHasUserContent,
    DraftId,
-@@ -1284,6 +1286,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1284,6 +1286,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    });
    const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
    const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
@@ -20,11 +20,12 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa
 +    projectScopeKeys,
 +    threads: listedThreads,
 +    delegatedUnderParent,
++    activeThreadKey: routeRowThreadKey ?? routeThreadKey,
 +  });
    const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
      const keys = filterSidebarProjectScopeKeysByEnvironment({
        groups: projectGroups,
-@@ -1494,7 +1502,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1494,7 +1503,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      serverConfigs,
      connectedEnvironmentIds,
      optimisticDrop,
@@ -33,7 +34,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa
      delegatedUnderParent,
      routeRowThreadKey,
      departingThreadKey,
-@@ -1645,7 +1653,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1645,7 +1654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    );
    // Draft rows sit above the threads, so jumps and traversal reach them first.
    // Search hides them, so they drop out while it is open.
@@ -42,7 +43,17 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa
    const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
    const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
    const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-@@ -3794,6 +3802,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1970,7 +1979,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const settleThreads = (threadKeys: readonly string[]) => {
+     const coSettlingKeys = new Set(threadKeys);
+     for (const threadKey of threadKeys) {
+-      const thread = threadByKeyRef.current.get(threadKey);
++      const ref = parseScopedThreadKey(threadKey);
++      const thread = threadByKeyRef.current.get(threadKey) ?? (ref === null ? null : readThreadShell(ref));
+       if (!thread || thread.settledOverride === "settled") continue;
+       attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
+     }
+@@ -3794,6 +3804,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                activeSearchResultIndex={activeSearchResultIndex}
                onClearSearch={clearThreadSearch}
              />
@@ -60,6 +71,7 @@ index 00df0acc59e0e37f7cd9c4c2df300c98c810c25b..ec9cb465016e16800b64389bb4d1a7aa
 +                canPin: canPinProject,
 +                setPinned: setProjectGroupPinned,
 +              }}
++              onSettleThreads={settleThreads}
 +              onFocus={() => setSearchFocused(false)}
 +            />
            </SidebarGroup>

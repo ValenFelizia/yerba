@@ -128,6 +128,68 @@ export function useThreadStatusEntries(
   });
 }
 
+export function useLocalLastVisitedAtById(): Readonly<Record<string, string>> {
+  return useUiStateStore((state) => state.threadLastVisitedAtById);
+}
+
+/**
+ * Finished threads whose result was already opened: no status entry, not pinned, not snoozed,
+ * not settled, and not the thread open on screen. `groups` null means every project.
+ */
+export function resolveSettleFinishedThreadKeys(input: {
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly entries: readonly ThreadStatusEntry[];
+  readonly delegatedUnderParent: ReadonlySet<string>;
+  readonly localLastVisitedAtById: Readonly<Record<string, string>>;
+  readonly groups: readonly SidebarProjectSnapshot[] | null;
+  readonly activeThreadKey: string | null;
+  readonly now?: string;
+}): readonly string[] {
+  const now = input.now ?? new Date().toISOString();
+  const entryKeys = new Set(input.entries.map((entry) => entry.threadKey));
+  const scopedProjectRefKeys =
+    input.groups === null
+      ? null
+      : new Set(
+          input.groups.flatMap((group) =>
+            group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+          ),
+        );
+  const keys: string[] = [];
+  for (const thread of filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  })) {
+    const threadKey = threadKeyOf(thread);
+    if (threadKey === input.activeThreadKey) continue;
+    if (
+      scopedProjectRefKeys !== null &&
+      !scopedProjectRefKeys.has(`${thread.environmentId}:${thread.projectId}`)
+    ) {
+      continue;
+    }
+    if (thread.pinnedAt != null || thread.settledOverride === "settled") continue;
+    if (effectiveSnoozed(thread, { now }) || entryKeys.has(threadKey)) continue;
+    const run = thread.latestRun;
+    if (run?.status !== "completed" || run.completedAt === null) continue;
+    const visitedAt = resolveThreadLastVisitedAt(
+      thread.lastVisitedAt,
+      input.localLastVisitedAtById[threadKey],
+    );
+    if (visitedAt === undefined) continue;
+    const completedAtMs = Date.parse(run.completedAt);
+    const visitedAtMs = Date.parse(visitedAt);
+    if (
+      !Number.isFinite(completedAtMs) ||
+      !Number.isFinite(visitedAtMs) ||
+      visitedAtMs < completedAtMs
+    ) {
+      continue;
+    }
+    keys.push(threadKey);
+  }
+  return keys;
+}
+
 /** Entries of the given projects. Null means every project. */
 export function entriesOf(
   entries: readonly ThreadStatusEntry[],

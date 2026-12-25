@@ -10,6 +10,7 @@ import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { makeThreadFixture } from "~/test-fixtures";
 import { render } from "../../../test/render";
 import { SpacesBar } from "./SpacesBar";
+import { threadKeyOf } from "./statusEntries";
 import { useSpacesBar } from "./useSpacesBar";
 
 vi.mock("../localConfig", () => ({
@@ -79,13 +80,17 @@ function Harness(props: {
   barDrag?: "scroll" | "reorder";
   groups: readonly SidebarProjectSnapshot[];
   threads?: readonly EnvironmentThreadShell[];
+  initialScope?: readonly string[];
+  activeThreadKey?: string | null;
+  onSettleThreads?: (threadKeys: readonly string[]) => void;
 }) {
-  const [scope, setScope] = useState<readonly string[]>([]);
+  const [scope, setScope] = useState<readonly string[]>(props.initialScope ?? []);
   const state = useSpacesBar({
     scopeGroups: props.groups,
     projectScopeKeys: scope,
     threads: props.threads ?? [],
     delegatedUnderParent: NO_DELEGATES,
+    activeThreadKey: props.activeThreadKey ?? null,
   });
   return (
     <SidebarProvider>
@@ -102,6 +107,7 @@ function Harness(props: {
           }
           onOpenProjectSettings={openSettings}
           projectActions={projectActions}
+          onSettleThreads={props.onSettleThreads ?? vi.fn()}
           {...(props.barStyle ? { barStyle: props.barStyle } : {})}
           {...(props.barDrag ? { barDrag: props.barDrag } : {})}
           onOpenAddProject={vi.fn()}
@@ -454,6 +460,132 @@ describe("SpacesBar", () => {
     await userEvent.click(page.getByRole("menuitemradio", { name: "Projects" }));
     await expect.element(button(/^notes/)).toBeVisible();
     expect(shown(/^notes/)).toEqual(["failed", "snoozed"]);
+  });
+
+  it("settles only finished opened threads in scope, and hides the item at zero", async () => {
+    const finished = {
+      latestRun: { status: "completed", completedAt: "2026-01-02T00:00:00.000Z" },
+      lastVisitedAt: "2026-01-03T00:00:00.000Z",
+    } as Partial<EnvironmentThreadShell>;
+    const open = thread("api", "open", finished);
+    const settled = [
+      thread("web", "done-one", finished),
+      thread("web", "done-two", finished),
+      thread("api", "done", finished),
+      thread("notes", "done", finished),
+    ];
+    const threads = [
+      ...settled,
+      open,
+      thread("web", "pinned", { ...finished, pinnedAt: "2026-01-01T00:00:00.000Z" }),
+      thread("web", "snoozed", {
+        ...finished,
+        snoozedAt: "2026-01-01T00:00:00.000Z",
+        snoozedUntil: "2099-01-01T00:00:00.000Z",
+      }),
+      thread("web", "settled", { ...finished, settledOverride: "settled" }),
+      thread("web", "working", { ...finished, runtime: runtime("running") }),
+      thread("web", "waiting", { ...finished, runtime: runtime("idle") }),
+      thread("web", "failed", { ...finished, runtime: runtime("failed") }),
+      thread("web", "limited", { ...finished, runtime: runtime("failed", "usage_limit") }),
+      thread("web", "woke", {
+        ...finished,
+        latestRun: {
+          status: "completed",
+          completedAt: "2026-01-01T00:00:00.000Z",
+        } as EnvironmentThreadShell["latestRun"],
+        lastVisitedAt: "2026-01-01T12:00:00.000Z",
+        snoozedAt: "2026-01-01T00:00:00.000Z",
+        snoozedUntil: "2026-01-02T00:00:00.000Z",
+      }),
+      thread("web", "input", { ...finished, hasPendingUserInput: true }),
+      thread("web", "approval", { ...finished, hasPendingApprovals: true }),
+      thread("web", "subagent-request", { ...finished, pendingSubagentRequest: "approval" }),
+      thread("web", "unread", {
+        ...finished,
+        lastVisitedAt: "2026-01-01T00:00:00.000Z",
+      }),
+      thread("web", "never-opened", { ...finished, lastVisitedAt: null }),
+      thread("web", "cancelled", {
+        ...finished,
+        latestRun: {
+          status: "cancelled",
+          completedAt: "2026-01-02T00:00:00.000Z",
+        } as EnvironmentThreadShell["latestRun"],
+      }),
+      thread("web", "never-ran", { lastVisitedAt: "2026-01-03T00:00:00.000Z" }),
+      thread("web", "archived", { ...finished, archivedAt: "2026-01-04T00:00:00.000Z" }),
+      thread("web", "subagent", {
+        ...finished,
+        lineage: {
+          rootThreadId: ThreadId.make("web-subagent"),
+          parentThreadId: ThreadId.make("web-done-one"),
+          relationshipToParent: "subagent",
+        },
+      }),
+      thread("web", "side-chat", {
+        ...finished,
+        lineage: {
+          rootThreadId: ThreadId.make("web-done-one"),
+          parentThreadId: ThreadId.make("web-done-one"),
+          relationshipToParent: null,
+          sideChat: true,
+        },
+      }),
+    ] as EnvironmentThreadShell[];
+    const keysOf = (items: readonly EnvironmentThreadShell[]) =>
+      items.map(threadKeyOf).toSorted();
+    {
+      const onSettleThreads = vi.fn();
+      await using _screen = await render(
+        <Harness
+          groups={[group("web"), group("api"), group("notes")]}
+          threads={threads}
+          activeThreadKey={threadKeyOf(open)}
+          onSettleThreads={onSettleThreads}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      const item = page.getByRole("menuitem", { name: /^Settle finished threads/ });
+      await expect.element(item).toBeVisible();
+      expect(item.element().textContent).toContain("4");
+      await userEvent.click(item);
+      await expect.poll(() => onSettleThreads.mock.calls.length).toBe(1);
+      expect([...onSettleThreads.mock.calls[0]![0]].toSorted()).toEqual(keysOf(settled));
+    }
+    {
+      const onSettleThreads = vi.fn();
+      await using _screen = await render(
+        <Harness
+          groups={[group("web"), group("api"), group("notes")]}
+          initialScope={["web"]}
+          threads={threads}
+          activeThreadKey={threadKeyOf(open)}
+          onSettleThreads={onSettleThreads}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      const item = page.getByRole("menuitem", { name: /^Settle finished threads/ });
+      await expect.element(item).toBeVisible();
+      expect(item.element().textContent).toContain("2");
+      await userEvent.click(item);
+      await expect.poll(() => onSettleThreads.mock.calls.length).toBe(1);
+      expect([...onSettleThreads.mock.calls[0]![0]].toSorted()).toEqual(
+        keysOf(settled.slice(0, 2)),
+      );
+    }
+    {
+      await using _screen = await render(
+        <Harness
+          groups={[group("web")]}
+          threads={[thread("web", "pinned", { ...finished, pinnedAt: "2026-01-01T00:00:00.000Z" })]}
+        />,
+      );
+      await userEvent.click(button(/^Bar options/));
+      await expect
+        .element(page.getByRole("menuitem", { name: /^Settle finished threads/ }))
+        .not.toBeInTheDocument();
+    }
   });
 
   it("offers the project's actions on right click, with the counts in the glow style", async () => {
