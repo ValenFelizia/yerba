@@ -23,6 +23,10 @@ Each feature has its own README with screenshots.
 
 There is also a separate [tray app](tray/README.md) for Windows and Linux that shows which threads need you, are done or are working.
 
+## Theme
+
+[Mate](themes/mate/README.md) has the colors of yerba, gourd and wood, in light and dark. It is a theme file that you import in T3 Code's settings, with or without yerba.
+
 ## Install
 
 You need git, Node 24 or later, [Vite+](https://viteplus.dev) (`vp`) and the T3 Code desktop app.
