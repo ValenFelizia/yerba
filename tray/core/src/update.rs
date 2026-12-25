@@ -107,6 +107,16 @@ impl Look {
         state.built.clone_from(&self.built);
         state.mismatch = self.mismatch();
         state.can_update = self.repo.is_some();
+        // A newer T3 Code release makes an undismissed success banner stale.
+        if state.mismatch
+            && matches!(
+                &state.run,
+                UpdateRun::Done { version, .. }
+                    if state.installed.as_deref() != Some(version.as_str())
+            )
+        {
+            state.run = UpdateRun::Idle;
+        }
     }
 }
 

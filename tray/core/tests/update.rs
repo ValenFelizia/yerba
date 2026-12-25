@@ -137,6 +137,18 @@ fs.writeFileSync(path.join(home, "current/yerba.json"), JSON.stringify({
             ..
         }
     ));
+
+    // A newer T3 Code version clears an undismissed success banner so Rebuild shows again.
+    std::fs::write(
+        setup.root.join("t3/userdata/server-runtime.json"),
+        r#"{"serverVersion":"0.1.19"}"#,
+    )
+    .unwrap();
+    setup.updater.refresh();
+    let refreshed = setup.state();
+    assert!(refreshed.mismatch);
+    assert_eq!(refreshed.installed.as_deref(), Some("0.1.19"));
+    assert_eq!(refreshed.run, UpdateRun::Idle);
 }
 
 #[tokio::test(flavor = "multi_thread")]

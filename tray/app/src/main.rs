@@ -112,13 +112,16 @@ fn main() {
             if let Some(update) = &update {
                 update.abort();
             }
-            let _ = tauri::async_runtime::block_on(timeout(STOP_LIMIT, async {
-                // Waits until its processes were told to end.
-                if let Some(update) = update {
-                    let _ = update.await;
-                }
-                let _ = core.await;
-            }));
+            let _ = tauri::async_runtime::block_on(async {
+                timeout(STOP_LIMIT, async {
+                    // Waits until its processes were told to end.
+                    if let Some(update) = update {
+                        let _ = update.await;
+                    }
+                    let _ = core.await;
+                })
+                .await
+            });
         }
     });
 }
