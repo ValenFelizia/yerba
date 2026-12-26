@@ -1,6 +1,7 @@
 import { SECTIONS, STATUS_META, noticeFor, rowSide, type Notice, type Tone } from "./format";
 import type { PanelState, Row, Section, Status, TrayHost } from "./host";
 import { arrowIcon, noticeIcon, statusIcon } from "./icons";
+import { UpdateView } from "./update";
 
 const TIME_REFRESH_MS = 30_000;
 
@@ -67,10 +68,11 @@ export class Panel {
     const header = element("header", "header");
     const heading = element("h1", "header__title");
     heading.textContent = "Thread Status";
-    header.append(heading);
-
     this.body = element("div", "body");
     this.body.tabIndex = -1;
+
+    const update = new UpdateView(host, this.body);
+    header.append(heading, update.headerButton);
 
     this.notice = element("div", "notice");
     this.notice.hidden = true;
@@ -101,7 +103,7 @@ export class Panel {
     this.footerButton.append(footerLabel, footerArrow);
     footer.append(this.footerButton);
 
-    panel.append(header, this.body, footer);
+    panel.append(header, update.banner, this.body, footer);
     root.replaceChildren(panel);
 
     this.footerButton.addEventListener("click", () => this.host.openApp());

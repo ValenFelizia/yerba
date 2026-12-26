@@ -1,24 +1,27 @@
-import type { PanelState, Row, Section, Status, TrayHost } from "./host";
+import type { PanelState, Row, Section, Status, TrayHost, UpdateRun, UpdateState } from "./host";
 
 /**
  * Stand-in host for development and screenshots. The built page
- * uses the Tauri host instead. Pick a scenario with `?scenario=` in the URL, push new states
- * with `window.__yerbaMock.emit(state)`, and read the recorded clicks from
+ * uses the Tauri host instead. Pick a scenario with `?scenario=` and `?update=` in the URL, push
+ * new states with `window.__yerbaMock.emit(state)` and `emitUpdate(state)`, and read the recorded clicks from
  * `window.__yerbaMock.calls`. Every name below is invented.
  */
 
 export type MockCall =
   | { readonly type: "open-thread"; readonly row: Row }
   | { readonly type: "open-app" }
+  | { readonly type: "update" }
+  | { readonly type: "dismiss-update" }
   | { readonly type: "hide" };
 
 export interface MockHost extends TrayHost {
-  /** Every openThread, openApp and hide call the panel made, oldest first. */
+  /** Every call the panel made, oldest first. */
   readonly calls: readonly MockCall[];
   /** The state the panel is showing: the scenario's, or the last one emitted. */
   readonly state: PanelState;
   /** Pushes a state to the panel, exactly like the Rust side will. */
   emit(state: PanelState): void;
+  emitUpdate(state: UpdateState): void;
 }
 
 declare global {
@@ -140,8 +143,68 @@ export function stateForScenario(scenario: string | null, nowMs: number): PanelS
   }
 }
 
-export function createMockHost(scenario: string | null): MockHost {
+const UP_TO_DATE: UpdateState = {
+  installed: "0.1.17",
+  built: "0.1.17",
+  mismatch: false,
+  canUpdate: true,
+  run: { kind: "idle" },
+};
+const MISMATCH: UpdateState = { ...UP_TO_DATE, installed: "0.1.18", mismatch: true };
+const DONE: Extract<UpdateRun, { kind: "done" }> = {
+  kind: "done",
+  version: "0.1.18",
+  features: ["compact-status", "mate-hero", "mate-thinking", "open-in-repo", "spaces-bar"],
+  skipped: [],
+  needsReselect: false,
+  output: "C:\\Users\\someone\\.t3\\yerba\\current",
+};
+
+/** Names accepted by `?update=`. Unknown names mean that there is nothing to tell. */
+export function updateForScenario(scenario: string | null): UpdateState {
+  const rebuilt = { ...MISMATCH, built: "0.1.18", mismatch: false };
+  switch (scenario?.toLowerCase()) {
+    case "mismatch":
+      return MISMATCH;
+    case "unbuilt":
+      return { ...MISMATCH, built: null };
+    case "running":
+      return { ...MISMATCH, run: { kind: "running", step: "Verifying" } };
+    case "done":
+      return { ...rebuilt, run: DONE };
+    case "skipped":
+      return {
+        ...rebuilt,
+        run: {
+          ...DONE,
+          skipped: [
+            { name: "scoped-new-thread", reason: "its tests or types failed" },
+            {
+              name: "home-heatmap",
+              reason: "the patch conflicts: error: apps/web/src/components/Home.tsx: patch does not apply",
+            },
+          ],
+        },
+      };
+    case "reselect":
+      return { ...rebuilt, run: { ...DONE, needsReselect: true } };
+    case "failed":
+      return { ...MISMATCH, run: { kind: "failed", message: "Installing dependencies failed." } };
+    case "no-repo":
+      return { ...MISMATCH, canUpdate: false };
+    default:
+      return UP_TO_DATE;
+  }
+}
+
+export function createMockHost(scenario: string | null, updateScenario: string | null): MockHost {
   let state = stateForScenario(scenario, Date.now());
+  let update = updateForScenario(updateScenario);
+  const updateListeners = new Set<(state: UpdateState) => void>();
+  const emitUpdate = (next: UpdateState): void => {
+    update = next;
+    for (const listener of updateListeners) listener(update);
+  };
   const listeners = new Set<(state: PanelState) => void>();
   const calls: MockCall[] = [];
 
@@ -161,11 +224,27 @@ export function createMockHost(scenario: string | null): MockHost {
       state = next;
       for (const listener of listeners) listener(state);
     },
+    subscribeUpdate(listener) {
+      updateListeners.add(listener);
+      listener(update);
+      return () => {
+        updateListeners.delete(listener);
+      };
+    },
+    emitUpdate,
     openThread(row) {
       calls.push({ type: "open-thread", row });
     },
     openApp() {
       calls.push({ type: "open-app" });
+    },
+    update() {
+      calls.push({ type: "update" });
+      emitUpdate({ ...update, run: { kind: "running", step: "Pulling changes…" } });
+    },
+    dismissUpdate() {
+      calls.push({ type: "dismiss-update" });
+      emitUpdate({ ...update, run: { kind: "idle" } });
     },
     hide() {
       calls.push({ type: "hide" });

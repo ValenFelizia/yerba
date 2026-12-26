@@ -68,7 +68,7 @@ export function rowSide(row: Row, nowMs: number): RowSide {
   return { text: meta.label, tone: meta.tone, tooltip: null };
 }
 
-export type NoticeIcon = "power" | "spinner" | "alert" | "cup";
+export type NoticeIcon = "power" | "spinner" | "alert" | "check" | "cup";
 
 export interface Notice {
   readonly icon: NoticeIcon;

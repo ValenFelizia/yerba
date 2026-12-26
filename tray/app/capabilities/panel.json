@@ -1,13 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "panel",
-  "description": "The five commands the panel calls, and nothing from Tauri itself.",
+  "description": "The eight commands the panel calls, and nothing from Tauri itself.",
   "windows": ["panel"],
   "permissions": [
     "allow-subscribe",
+    "allow-subscribe-update",
     "allow-resize",
     "allow-open-thread",
     "allow-open-app",
+    "allow-update",
+    "allow-dismiss-update",
     "allow-hide"
   ]
 }
