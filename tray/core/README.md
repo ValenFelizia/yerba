@@ -37,7 +37,7 @@ It asks T3 Code's own `t3` command for a session that can only read threads and 
 
 ## Statuses
 
-`src/status.rs` follows T3 Code v0.1.17, and each function names the one it comes from. When a new T3 Code release changes those functions, change these too.
+`src/status.rs` follows T3 Code v0.1.18, and each function names the one it comes from. When a new T3 Code release changes those functions, change these too.
 
 It sees only the T3 Code server on this machine, so it does not know about:
 

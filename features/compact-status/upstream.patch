@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c189d04e7 100644
+index c0100efffe19f9567722ba8cd815346a2eb71467..5431a3e6a4608e79fc449f4cfd1f85409289298a 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -877,6 +877,43 @@ export function ThreadTopStatusLabel(props: {
+@@ -875,6 +875,43 @@ export function ThreadTopStatusLabel(props: {
    );
  }
  
@@ -46,7 +46,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
  type SidebarThreadRowProps = {
    thread: SidebarThreadSummary;
    // "folder" is a one-line row inside a boring sidebar project folder;
-@@ -1136,7 +1173,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1134,7 +1171,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      isActive: props.isActive,
      isSelected,
    });
@@ -54,7 +54,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
  
    const branchMismatch = resolveLocalCheckoutBranchMismatch({
      effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
-@@ -1381,7 +1417,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1385,7 +1421,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      (["top", "middle", "bottom"] as const).some((line) =>
        props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
      );
@@ -63,7 +63,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
      <ThreadRenameInput
        title={renamingTitle}
        onTitleChange={onRenameTitleChange}
-@@ -1389,17 +1425,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1393,17 +1429,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        onCancel={onCancelRename}
        // Card lines clip their overflow, so only padded slim and folder rows can let the frame bleed.
        // Stretched, so a spacer on the title's line cannot take half the field.
@@ -82,7 +82,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
          shouldRecede ? "font-normal" : "font-medium",
          isRegeneratingTitle
            ? "relative truncate text-muted-foreground"
-@@ -1435,6 +1467,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1439,6 +1471,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        ) : null}
      </span>
    );
@@ -105,7 +105,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
  
    const prBadgeShape = useSharedThreadPullRequestBadge(
      thread.environmentId,
-@@ -1641,12 +1689,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1645,12 +1693,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
          {runningSubagents}
        </SharedTooltipTrigger>
      ) : null;
@@ -120,7 +120,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
    const itemNode = (token: SidebarRowToken): ReactNode => {
      switch (token.id) {
        case "projectIcon":
-@@ -1840,8 +1884,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1847,8 +1891,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    // Read from the layout: agents folded in from another line join after it.
    const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
    const timeInStatusSlot = slotTime !== undefined;
@@ -130,7 +130,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
    const topTokens = tokensFor("top").filter((token) => token !== slotTime);
    // The pin sits after a leading project icon, where it sat before the line could be arranged.
    const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
-@@ -2053,18 +2096,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2057,18 +2100,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                        <AlarmClockIcon aria-hidden className="size-3" />
                        <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                      </span>
@@ -149,7 +149,7 @@ index ed3a4eb73040ad166341d5c7b605e47a8684dc68..2a9ec3fe63b0e3966dd379981a3ef61c
                    ) : outline ? null : (
                      <span className="text-xs">
                        <RelativeTimeLabel
-@@ -2262,7 +2293,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2266,7 +2297,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                      "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
                    )}
                  >

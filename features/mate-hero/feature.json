@@ -3,7 +3,7 @@
   "authors": [
     "ValenFelizia"
   ],
-  "base": "0.1.17",
+  "base": "0.1.18",
   "edits": [
     "apps/web/src/components/chat/DraftHeroHeadline.tsx",
     "apps/web/src/components/chat/DraftHeroProjectHeading.tsx"

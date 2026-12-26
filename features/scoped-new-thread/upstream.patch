@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f5719787a5d 100644
+index 176267c239a9329c67f58084a113a23511113a96..5ffde4fe47b70d6448b0ea268c7ecdde38878a96 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -260,6 +260,12 @@ import {
+@@ -263,6 +263,12 @@ import {
    buildNewThreadInProjectItems,
    buildProjectSearchItems,
  } from "./CommandPaletteProjectItems";
@@ -15,7 +15,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f57
  import {
    CommandPaletteSubmitButton,
    NewProjectPublishHostPicker,
-@@ -772,6 +778,7 @@ function OpenCommandPaletteDialog(props: {
+@@ -783,6 +789,7 @@ function OpenCommandPaletteDialog(props: {
    const [isRemoteProjectCloning, setIsRemoteProjectCloning] = useState(false);
    const { environmentLabelById, projectEnvironmentLocationById } = useEnvironmentLookups();
    const projectGroups = useSortedProjectGroups(environmentLabelById);
@@ -23,7 +23,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f57
    const contextualProjectRef = resolveThreadActionProjectRef({
      activeDraftThread,
      activeThread: activeThread ?? undefined,
-@@ -2213,6 +2220,11 @@ function OpenCommandPaletteDialog(props: {
+@@ -2236,6 +2243,11 @@ function OpenCommandPaletteDialog(props: {
    }
  
    const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
@@ -35,7 +35,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f57
    const sourceSelectionViewValue =
      addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
    const activeGroups =
-@@ -2228,14 +2240,31 @@ function OpenCommandPaletteDialog(props: {
+@@ -2251,14 +2263,31 @@ function OpenCommandPaletteDialog(props: {
          : currentView?.groups[0]?.value === "environments"
            ? addProjectEnvironmentGroups
            : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
@@ -75,7 +75,7 @@ index f673e1e077b0135ac89eaf9f98eb233de69aa249..7541a91e94e63b009881fc72733b1f57
              : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
                ? portForwardItem.groups
                : currentView?.groups[0]?.value === "themes"
-@@ -2291,19 +2320,27 @@ function OpenCommandPaletteDialog(props: {
+@@ -2315,19 +2344,27 @@ function OpenCommandPaletteDialog(props: {
      messages,
    );
    // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.

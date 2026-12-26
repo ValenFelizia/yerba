@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/chat/DraftHeroHeadline.tsx b/apps/web/src/components/chat/DraftHeroHeadline.tsx
-index 8d2853475d608eb6a8f6b12af6cb653f162012aa..acbc8c224a2f50ea90bbf62a2e4aac3fcf42741a 100644
+index 2e9d2f6a390da39f8afa6fa9b4c5975d13b1281b..c6792e9842b10cded7b458ed67817691e109931e 100644
 --- a/apps/web/src/components/chat/DraftHeroHeadline.tsx
 +++ b/apps/web/src/components/chat/DraftHeroHeadline.tsx
-@@ -60,6 +60,8 @@ import { InlineButton } from "../ui/button";
+@@ -59,6 +59,8 @@ import { InlineButton } from "../ui/button";
  import { DraftProjectName } from "./DraftProjectName";
  import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
  import { TriageDraftHero } from "./TriageDraftHero";
@@ -11,7 +11,7 @@ index 8d2853475d608eb6a8f6b12af6cb653f162012aa..acbc8c224a2f50ea90bbf62a2e4aac3f
  
  const ADD_PROJECT_VALUE = "add-project";
  
-@@ -82,6 +84,7 @@ export function DraftHeroHeadline({
+@@ -81,6 +83,7 @@ export function DraftHeroHeadline({
    activeProjectTitle,
  }: DraftHeroHeadlineProps) {
    const gt = useGT();
@@ -19,7 +19,7 @@ index 8d2853475d608eb6a8f6b12af6cb653f162012aa..acbc8c224a2f50ea90bbf62a2e4aac3f
    const projects = useProjects();
    const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
    const { environments } = useEnvironments();
-@@ -250,14 +253,18 @@ export function DraftHeroHeadline({
+@@ -249,14 +252,18 @@ export function DraftHeroHeadline({
  
    return (
      <div className="mx-auto flex w-full max-w-5xl flex-col items-center">

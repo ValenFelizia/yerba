@@ -1,6 +1,6 @@
 //! T3 Code's sidebar status, as a pure function.
 //!
-//! Ported from T3 Code v0.1.17 (MIT, Copyright (c) 2026 T3 Tools Inc.), with the overall shape
+//! Ported from T3 Code v0.1.18 (MIT, Copyright (c) 2026 T3 Tools Inc.), with the overall shape
 //! taken from t3code-thread-status (MIT, Copyright (c) 2026 Thomas Vaeth). Each function names the
 //! T3 Code function it follows, so a new release can be compared against it.
 
@@ -57,6 +57,8 @@ pub struct Thread {
     pending_background_tasks: Vec<BackgroundTask>,
     #[serde(default, deserialize_with = "or_default")]
     pending_guest_message_count: u32,
+    #[serde(default, deserialize_with = "or_default")]
+    running_subagent_count: u32,
     latest_user_message_at: Option<Timestamp>,
     last_visited_at: Option<Timestamp>,
     updated_at: Timestamp,
@@ -448,7 +450,7 @@ impl Thread {
         }
     }
 
-    /// `subagentRequest` and `rolledUpRequest`
+    /// `subagentRequest`, `requestOutlivesRun` and `rolledUpRequest`
     fn subagent_ask(&self) -> Option<Ask> {
         // Subagents of the provider itself ask on their parent.
         if !self.is_subagent() || self.creation_source.as_deref() == Some("provider") {
@@ -458,7 +460,12 @@ impl Thread {
             .pending_runtime_request
             .as_ref()
             .is_some_and(|request| request.user_only);
-        let own = self.own_ask().filter(|_| self.is_live() || user_only);
+        let own = self.own_ask().filter(|ask| {
+            // A background agent still waits for its approval after the run that started it ends.
+            self.is_live()
+                || user_only
+                || (*ask == Ask::Approval && self.running_subagent_count > 0)
+        });
         match own {
             Some(Ask::Approval) => own,
             _ if self.waits_on_user() => Some(Ask::UserOnlyInput),

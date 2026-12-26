@@ -1,5 +1,5 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- The picker reads these directly; there is no fixture seam for them.
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -16,7 +16,7 @@ vi.mock("~/state/entities", async (original) => ({
 }));
 vi.mock("~/state/server", async (original) => {
   const { Atom } = await import("effect/reactivity");
-  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@t3tools/contracts");
+  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@t3tools/contracts/keybindings");
   const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
   // T3 Code's own jump keys, which it only turns on in the desktop app.
   const keybindings = compileResolvedKeybindingsConfig(

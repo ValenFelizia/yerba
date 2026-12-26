@@ -14,7 +14,7 @@ import {
   type FormEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
