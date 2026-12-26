@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { cloneUrlForProtocol } from "@t3tools/shared/cloneUrl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import type { ComponentType } from "react";

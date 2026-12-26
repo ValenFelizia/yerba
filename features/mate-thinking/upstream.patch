@@ -1,34 +1,27 @@
 diff --git a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
-index 201d48828671c7db8969f4a14eaa4a2d72c487f8..c5ba0a43dc06e742e927956d62f3538d634e8056 100644
+index d3f2bbd0e1a5fccd3ffbe70e1a0d187c934f7fe4..415e879480d460128c0d5f45d67e78803dd01805 100644
 --- a/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkGroupRows.tsx
-@@ -39,6 +39,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
- import { Spinner } from "../ui/spinner";
+@@ -40,6 +40,7 @@ import { Spinner } from "../ui/spinner";
  import { WorktreeSetupCard } from "./WorktreeSetupCard";
  import { cn } from "~/lib/utils";
+ import { textDirection, type TextDirection } from "~/textDirection";
 +import { MateThinkingIcon, MateThinkingPhrase } from "~/yerba/mate-thinking/MateThinking";
  import { type TimestampFormat } from "@t3tools/contracts/settings";
  import {
    TimelineRowCtx,
-@@ -512,17 +513,19 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
-   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
-   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
-   const live = ctx.pendingApprovals.size === 0;
-+  const status =
-+    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-+    row.label ??
-+    liveAnswerPreview;
-+  const bareThinking = live && providerStarting === null && status == null;
+@@ -522,13 +523,17 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
+     row.label ??
+     liveAnswerPreview ??
+     gt`Thinking`;
++  const bareThinking =
++    live && providerStarting === null && row.label === undefined && liveAnswerPreview === null;
    const activity = (
      <LiveActivityRow
--      label={
--        (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
--        row.label ??
--        liveAnswerPreview ??
--        gt`Thinking`
--      }
-+      label={bareThinking ? <MateThinkingPhrase /> : (status ?? gt`Thinking`)}
-       iconName="brain"
+-      label={label}
++      label={bareThinking ? <MateThinkingPhrase /> : label}
+       dir={textDirection(label)}
+       iconName={row.label === undefined ? "brain" : "bot"}
        iconNode={
 -        providerStarting === null ? undefined : (
 +        bareThinking ? (
@@ -37,17 +30,17 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..c5ba0a43dc06e742e927956d62f3538d
            <ProviderStartingIcon
              environmentId={ctx.activeThreadEnvironmentId ?? null}
              instanceId={providerStarting.instanceId}
-@@ -697,6 +700,9 @@ export function LiveWorkEntryTimelineRow({
-       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
-       : "";
-   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+@@ -718,6 +723,9 @@ export function LiveWorkEntryTimelineRow({
+     !thoughtIsStatus && row.entry.itemType === "reasoning"
+       ? sliceThoughtPreviewSource(row.entry.detail ?? label)
+       : null;
 +  const bareThinking =
 +    row.active &&
 +    (thoughtIsStatus || (row.entry.itemType === "reasoning" && label === gt`Thinking`));
  
    return (
      <button
-@@ -741,7 +747,9 @@ export function LiveWorkEntryTimelineRow({
+@@ -762,7 +770,9 @@ export function LiveWorkEntryTimelineRow({
        ) : null}
        <LiveActivityRow
          label={
@@ -58,9 +51,9 @@ index 201d48828671c7db8969f4a14eaa4a2d72c487f8..c5ba0a43dc06e742e927956d62f3538d
              row.active ? (
                gt`Thinking`
              ) : (
-@@ -766,6 +774,7 @@ export function LiveWorkEntryTimelineRow({
-           )
+@@ -788,6 +798,7 @@ export function LiveWorkEntryTimelineRow({
          }
+         dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
          iconName={workEntryIconName(row.entry)}
 +        iconNode={bareThinking ? <MateThinkingIcon /> : undefined}
          toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
